@@ -80,7 +80,7 @@ root_packages = ["p2p", "api"]
 include_external_packages = true # needed to forbid third-party libraries below
 
 [[tool.importlinter.contracts]]
-name = "One-way layers: ingest -> transform -> analysis | rules | ml"
+name = "One-way layers: ingest -> transform -> analysis | rules | ml (fix: move the shared code DOWN a layer, or pass data in as an argument)"
 type = "layers"
 # Top layer first. A layer may import layers below it, never above.
 # `|` = independent siblings: they may not import each other (so ml cannot import analysis).
@@ -92,7 +92,7 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "API serves models and rules only"
+name = "API serves models and rules only (fix: expose what the API needs from p2p.ml or p2p.rules)"
 type = "forbidden"
 source_modules = ["api"]
 forbidden_modules = ["p2p.analysis", "p2p.transform", "p2p.ingest"]
@@ -102,7 +102,7 @@ allow_indirect_imports = true
 # The survival libraries are untyped and each has a different fit/predict API.
 # Only the adapter module may touch them; everything else uses its one typed
 # interface, so models are swappable and "Unknown" types stay in one file.
-name = "Survival libraries only through p2p.ml.survival_adapters"
+name = "Survival libraries only through p2p.ml.survival_adapters (fix: add a typed function there and call it)"
 type = "forbidden"
 source_modules = ["p2p", "api"]
 forbidden_modules = ["lifelines", "sksurv", "xgbse", "SurvivalEVAL", "survshap"]

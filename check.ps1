@@ -9,7 +9,8 @@ $steps = @(
     @('pyright',      @('-m', 'pyright', 'src')),
     @('sqlfluff',     @('-m', 'sqlfluff', 'lint', 'sql')),
     @('import-linter',@('-c', 'from importlinter.cli import lint_imports_command as c; c()')),
-    @('pytest',       @('-m', 'pytest', '-q'))
+    @('pytest',       @('-m', 'pytest', '-q')),
+    @('pre-commit',   @('-m', 'pre_commit', 'run', '--all-files'))
 )
 
 foreach ($s in $steps) {

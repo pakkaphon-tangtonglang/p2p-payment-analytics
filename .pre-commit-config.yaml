@@ -1,0 +1,29 @@
+# Local hooks only (no downloads): they use the project's .venv tools.
+# Each hook `name` is the error message, so it says how to fix the problem.
+# Also run by check.ps1 / make check (pre-commit run --all-files).
+repos:
+  - repo: local
+    hooks:
+      - id: no-iterrows
+        name: "iterrows() is banned: use a vectorized pandas op or DuckDB SQL (groupby / merge / window)"
+        language: pygrep
+        entry: '\.iterrows\('
+        types: [python]
+
+      - id: no-row-apply
+        name: "apply(axis=1) is banned (row-by-row loop): use vectorized columns, np.where, or SQL CASE"
+        language: pygrep
+        entry: '\.apply\([^)]*axis\s*=\s*(1|["'']columns["''])'
+        types: [python]
+
+      - id: no-skipped-tests
+        name: "Skipping a test hides a failure: fix the code or ask the user to change the test"
+        language: pygrep
+        entry: 'pytest\.mark\.(skip|skipif|xfail)|pytest\.(skip|xfail)\('
+        types: [python]
+
+      - id: no-warning-silencing
+        name: "Do not silence warnings: fix the cause (pandas SettingWithCopy, FutureWarning, ...)"
+        language: pygrep
+        entry: 'warnings\.(filterwarnings|simplefilter)\(\s*["'']ignore|pd\.set_option\(\s*["'']mode\.chained_assignment'
+        types: [python]

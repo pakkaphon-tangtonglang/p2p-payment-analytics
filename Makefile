@@ -7,9 +7,9 @@ else
 PY ?= python
 endif
 
-.PHONY: check lint types sql imports test install
+.PHONY: check lint types sql imports test hooks install
 
-check: lint types sql imports test
+check: lint types sql imports test hooks
 
 lint:
 	$(PY) -m ruff check .
@@ -26,6 +26,9 @@ imports:
 
 test:
 	$(PY) -m pytest -q
+
+hooks:
+	$(PY) -m pre_commit run --all-files
 
 install:
 	$(PY) -m pip install -r requirements.txt -r requirements-dev.txt -e .

@@ -28,3 +28,4 @@ Thumbs.db
 # mlflow / power bi temp
 mlruns/
 ~$*.pbix
+.claude/.last_green
