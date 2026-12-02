@@ -1,0 +1,107 @@
+# Layer 2 guardrails (PLAN.md "Working mode"). Every rule here exists to make
+# bad code fail `make check` instead of relying on someone remembering a rule.
+
+# --- 1. Packaging: makes `import p2p` work everywhere (pip install -e .) ---
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p2p"
+version = "0.1.0"
+description = "BPI Challenge 2019 purchase-to-pay process mining + payment-time survival models"
+requires-python = ">=3.12,<3.13" # 3.13 cannot install scikit-survival/xgbse/survshap
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# --- 2. ruff: lint + format ---
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+extend-exclude = ["learn"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", # pycodestyle (E722 = bare `except:`)
+    "F",      # pyflakes: unused imports/variables, undefined names
+    "I",      # import sorting
+    "B",      # bugbear: common bug patterns
+    "UP",     # modern Python syntax
+    "BLE",    # no `except Exception:` that swallows everything
+    "T20",    # no print(); use logging
+    "PD",     # pandas-vet
+    "DTZ",    # datetimes must be timezone-aware
+    "TID",    # banned APIs (see below)
+    "PTH",    # pathlib instead of os.path
+    "SIM",    # simplifications
+    "RUF",    # ruff's own rules
+]
+# Not checkable by ruff (method calls on a DataFrame): `.iterrows()` and
+# `.apply(..., axis=1)` are banned by the pygrep hooks in .pre-commit-config.yaml.
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "Transforms must be reproducible: pass the as-of time in, do not read the clock."
+"datetime.datetime.today".msg = "Transforms must be reproducible: pass the as-of time in, do not read the clock."
+"datetime.date.today".msg = "Transforms must be reproducible: pass the as-of time in, do not read the clock."
+"pandas.Timestamp.now".msg = "Transforms must be reproducible: pass the as-of time in, do not read the clock."
+
+[tool.ruff.lint.per-file-ignores]
+# The clock ban (TID251) applies only inside transform/.
+"!src/p2p/transform/**" = ["TID251"]
+# Tests may use assert/print-free fixtures and magic values freely.
+"tests/**" = ["PD"]
+# Notebooks only call functions and plot; printing results is fine there.
+"notebooks/**" = ["T20"]
+
+# --- 3. pyright: strict typing on src/ ---
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "strict"
+# pandas/sklearn/lifelines ship incomplete type info, so "Unknown" member/argument
+# types would bury real errors. Keep them visible as warnings, not failures.
+reportUnknownMemberType = "warning"
+reportUnknownArgumentType = "warning"
+reportUnknownVariableType = "warning"
+reportMissingTypeStubs = "warning"
+
+# --- 4. import-linter: one-way layers (PLAN.md Layer 1) ---
+[tool.importlinter]
+root_packages = ["p2p", "api"]
+
+[[tool.importlinter.contracts]]
+name = "One-way layers: ingest -> transform -> analysis | rules | ml"
+type = "layers"
+# Top layer first. A layer may import layers below it, never above.
+# `|` = independent siblings: they may not import each other (so ml cannot import analysis).
+layers = [
+    "p2p.analysis | p2p.rules | p2p.ml",
+    "p2p.transform",
+    "p2p.ingest",
+]
+
+[[tool.importlinter.contracts]]
+name = "API serves models and rules only"
+type = "forbidden"
+source_modules = ["api"]
+forbidden_modules = ["p2p.analysis", "p2p.transform", "p2p.ingest"]
+allow_indirect_imports = true
+
+# --- 5. pytest ---
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers --strict-config"
+xfail_strict = true
+
+# --- 6. sqlfluff (DuckDB SQL in sql/) ---
+[tool.sqlfluff.core]
+dialect = "duckdb"
+templater = "raw"
+max_line_length = 100
+
+[tool.sqlfluff.rules.capitalisation.keywords]
+capitalisation_policy = "upper"

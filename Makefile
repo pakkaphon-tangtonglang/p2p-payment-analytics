@@ -28,4 +28,4 @@ test:
 	$(PY) -m pytest -q
 
 install:
-	$(PY) -m pip install -r requirements.txt -r requirements-dev.txt
+	$(PY) -m pip install -r requirements.txt -r requirements-dev.txt -e .
