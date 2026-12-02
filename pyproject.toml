@@ -38,19 +38,21 @@ select = [
     "SIM",    # simplifications
     "RUF",    # ruff's own rules (RUF100 = `# noqa` that suppresses nothing)
     "PGH",    # no blanket `# type: ignore` / `# noqa`: name the exact code you skip
+    "ERA",    # no commented-out code: git keeps old versions
 ]
 # Not checkable by ruff (method calls on a DataFrame): `.iterrows()` and
 # `.apply(..., axis=1)` are banned by the pygrep hooks in .pre-commit-config.yaml.
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"datetime.datetime.now".msg = "Transforms must be reproducible: pass the as-of time in, do not read the clock."
-"datetime.datetime.today".msg = "Transforms must be reproducible: pass the as-of time in, do not read the clock."
-"datetime.date.today".msg = "Transforms must be reproducible: pass the as-of time in, do not read the clock."
-"pandas.Timestamp.now".msg = "Transforms must be reproducible: pass the as-of time in, do not read the clock."
+"datetime.datetime.now".msg = "Results must not depend on when the code runs (the log ends in 2019): take an as_of argument instead of reading the clock."
+"datetime.datetime.today".msg = "Results must not depend on when the code runs (the log ends in 2019): take an as_of argument instead of reading the clock."
+"datetime.date.today".msg = "Results must not depend on when the code runs (the log ends in 2019): take an as_of argument instead of reading the clock."
+"pandas.Timestamp.now".msg = "Results must not depend on when the code runs (the log ends in 2019): take an as_of argument instead of reading the clock."
 
 [tool.ruff.lint.per-file-ignores]
-# The clock ban (TID251) applies only inside transform/.
-"!src/p2p/transform/**" = ["TID251"]
+# The clock ban (TID251) applies to all pipeline and API code: ages, censoring at the
+# split date T and the simulated worklist "today" must all come from an as_of argument.
+"!{src/p2p,api}/**" = ["TID251"]
 # Tests may use assert/print-free fixtures and magic values freely.
 "tests/**" = ["PD"]
 # Notebooks only call functions and plot; printing results is fine there.
