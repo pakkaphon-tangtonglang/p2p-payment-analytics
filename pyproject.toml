@@ -36,7 +36,8 @@ select = [
     "TID",    # banned APIs (see below)
     "PTH",    # pathlib instead of os.path
     "SIM",    # simplifications
-    "RUF",    # ruff's own rules
+    "RUF",    # ruff's own rules (RUF100 = `# noqa` that suppresses nothing)
+    "PGH",    # no blanket `# type: ignore` / `# noqa`: name the exact code you skip
 ]
 # Not checkable by ruff (method calls on a DataFrame): `.iterrows()` and
 # `.apply(..., axis=1)` are banned by the pygrep hooks in .pre-commit-config.yaml.
@@ -68,6 +69,8 @@ reportUnknownMemberType = "warning"
 reportUnknownArgumentType = "warning"
 reportUnknownVariableType = "warning"
 reportMissingTypeStubs = "warning"
+# An ignore comment that no longer hides an error is a stale excuse: fail on it.
+reportUnnecessaryTypeIgnoreComment = "error"
 
 # --- 4. import-linter: one-way layers (PLAN.md Layer 1) ---
 [tool.importlinter]
@@ -83,6 +86,7 @@ layers = [
     "p2p.analysis | p2p.rules | p2p.ml",
     "p2p.transform",
     "p2p.ingest",
+    "p2p.schemas", # data contracts: importable by all, imports nothing from p2p
 ]
 
 [[tool.importlinter.contracts]]
