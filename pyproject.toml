@@ -72,6 +72,7 @@ reportMissingTypeStubs = "warning"
 # --- 4. import-linter: one-way layers (PLAN.md Layer 1) ---
 [tool.importlinter]
 root_packages = ["p2p", "api"]
+include_external_packages = true # needed to forbid third-party libraries below
 
 [[tool.importlinter.contracts]]
 name = "One-way layers: ingest -> transform -> analysis | rules | ml"
@@ -89,6 +90,24 @@ name = "API serves models and rules only"
 type = "forbidden"
 source_modules = ["api"]
 forbidden_modules = ["p2p.analysis", "p2p.transform", "p2p.ingest"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+# The survival libraries are untyped and each has a different fit/predict API.
+# Only the adapter module may touch them; everything else uses its one typed
+# interface, so models are swappable and "Unknown" types stay in one file.
+name = "Survival libraries only through p2p.ml.survival_adapters"
+type = "forbidden"
+source_modules = ["p2p", "api"]
+forbidden_modules = ["lifelines", "sksurv", "xgbse", "SurvivalEVAL", "survshap"]
+ignore_imports = [
+    "p2p.ml.survival_adapters -> lifelines",
+    "p2p.ml.survival_adapters -> sksurv",
+    "p2p.ml.survival_adapters -> xgbse",
+    "p2p.ml.survival_adapters -> SurvivalEVAL",
+    "p2p.ml.survival_adapters -> survshap",
+]
+unmatched_ignore_imports_alerting = "none" # the adapter is written in W3
 allow_indirect_imports = true
 
 # --- 5. pytest ---

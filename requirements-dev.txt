@@ -7,3 +7,4 @@ sqlfluff==4.5.0
 pre-commit==4.7.0
 httpx==0.29.0
 ipykernel==7.4.0
+pandas-stubs==2.3.3.260113  # types for pandas; without it pyright strict fails on valid pandas code
