@@ -1,0 +1,19 @@
+duckdb==2.0.1
+pandas==2.3.3
+pyarrow==22.0.0  # pyarrow>=23 needs numpy>=2; xgbse 0.3.3 + lifelines 0.29 cap numpy<2
+lifelines==0.29.0
+scikit-survival==0.26.0
+xgboost==2.1.4
+xgbse==0.3.3
+SurvivalEVAL==0.4.1
+survshap==0.4.2
+shap==0.49.1
+scikit-learn==1.7.2
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+matplotlib==3.11.2
+pandera==0.36.0
+pm4py==2.7.23.16
+torch==2.15.0
+numpy==1.26.4  # capped by xgbse 0.3.3 and lifelines 0.29

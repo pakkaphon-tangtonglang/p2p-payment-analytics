@@ -1,0 +1,30 @@
+# data (raw XES is ~729 MB; processed parquet is rebuilt by the pipeline)
+data/
+reports/*.parquet
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+*.egg-info/
+build/
+dist/
+
+# notebooks / editors / os
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# secrets
+.env
+.claude/settings.local.json
+
+# mlflow / power bi temp
+mlruns/
+~$*.pbix
