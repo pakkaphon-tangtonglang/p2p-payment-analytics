@@ -21,6 +21,12 @@ dist/
 .DS_Store
 Thumbs.db
 
+# personal study notes + session handoff (kept locally, not part of the portfolio)
+# learn/research/ stays tracked: PLAN.md and DECISIONS.md cite it
+HANDOFF.md
+learn/*
+!learn/research/
+
 # secrets
 .env
 .claude/settings.local.json
