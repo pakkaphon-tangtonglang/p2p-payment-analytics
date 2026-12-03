@@ -13,6 +13,8 @@ ITEM_CATEGORIES = (
     "Consignment",
 )
 
+ITEM_TYPES = ("Standard", "Consignment", "Service", "Third-party", "Subcontracting", "Limit")
+
 # Published counts for the full BPI Challenge 2019 log (PLAN.md, 4TU dataset page).
 RAW_CASE_COUNT = 251_734
 RAW_EVENT_COUNT = 1_595_923
@@ -23,11 +25,28 @@ def _one_item_category_per_case(df: pd.DataFrame) -> bool:
     return bool(per_case.le(1).all())
 
 
+def _case_attributes_constant(df: pd.DataFrame) -> bool:
+    per_case = df.groupby("case_id")[["purchasing_document", "item_type"]].nunique()
+    return bool(per_case.le(1).all().all())
+
+
+def _event_seq_unique(df: pd.DataFrame) -> bool:
+    return bool(df["event_seq"].is_unique)
+
+
+def _po_matches_case_id(df: pd.DataFrame) -> bool:
+    """case_id is '<PO>_<item>': a mismatch means the parser mixed up trace attributes."""
+    prefix = df["case_id"].str.split("_", n=1).str[0]
+    return bool(prefix.eq(df["purchasing_document"]).all())
+
+
 # One row per event, one column per XES attribute we keep. Produced by p2p.ingest.
 EVENTS = pa.DataFrameSchema(
     {
         "case_id": pa.Column(str, nullable=False),  # XES trace concept:name, e.g. 2000000000_00001
         "activity": pa.Column(str, nullable=False),  # event concept:name
+        # position in the XES file: breaks ties between equal timestamps
+        "event_seq": pa.Column(int, pa.Check.ge(0), nullable=False),
         "timestamp": pa.Column(pd.DatetimeTZDtype(tz="UTC"), nullable=False),
         "resource": pa.Column(str, nullable=True),  # org:resource
         "net_worth_eur": pa.Column(float, nullable=True),  # linearly scaled: relative use only
@@ -36,9 +55,14 @@ EVENTS = pa.DataFrameSchema(
         "document_type": pa.Column(str, nullable=False),
         "spend_area": pa.Column(str, nullable=True),
         "company": pa.Column(str, nullable=False),
+        "purchasing_document": pa.Column(str, nullable=False),  # PO number: one PO = one split
+        "item_type": pa.Column(str, pa.Check.isin(ITEM_TYPES), nullable=False),
     },
     checks=[
         pa.Check(_one_item_category_per_case, name="one_item_category_per_case"),
+        pa.Check(_case_attributes_constant, name="case_attributes_constant"),
+        pa.Check(_event_seq_unique, name="event_seq_unique"),
+        pa.Check(_po_matches_case_id, name="po_matches_case_id"),
     ],
     strict=True,
     coerce=False,
