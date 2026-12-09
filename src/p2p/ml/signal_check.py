@@ -37,7 +37,12 @@ from p2p.ml.survival_adapters import (
     mae_po_surrogates,
 )
 from p2p.ml.thresholds import SLOW_SHARE, learn_thresholds
-from p2p.transform.cases import SPLIT_CUTOFF, build_cases_as_of, build_slow_labels
+from p2p.transform.cases import (
+    SPLIT_CUTOFF,
+    build_cases,
+    build_cases_as_of,
+    build_slow_labels,
+)
 
 FloatArray = npt.NDArray[np.float64]
 
@@ -118,6 +123,16 @@ def outcomes_as_of(events: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:
     """Payment-model items created before `cutoff`, outcome censored at `cutoff`."""
     with duckdb.connect() as con:
         build_cases_as_of(con, events, cutoff)
+        frame = con.sql(_OUTCOME_QUERY).df()
+    payment = frame.loc[frame["in_payment_model"]].drop(columns="in_payment_model")
+    return _with_fine_gray_time(payment.reset_index(drop=True))
+
+
+def outcomes_full_log(events: pd.DataFrame) -> pd.DataFrame:
+    """Payment-model items of the whole log, censored at the log's own end (B6): the main
+    test's follow-up. Same columns as outcomes_as_of."""
+    with duckdb.connect() as con:
+        build_cases(con, events, SPLIT_CUTOFF)
         frame = con.sql(_OUTCOME_QUERY).df()
     payment = frame.loc[frame["in_payment_model"]].drop(columns="in_payment_model")
     return _with_fine_gray_time(payment.reset_index(drop=True))

@@ -9,10 +9,18 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-from lifelines import CoxPHFitter, KaplanMeierFitter
+from lifelines import (
+    CoxPHFitter,
+    KaplanMeierFitter,
+    LogLogisticAFTFitter,
+    LogNormalAFTFitter,
+    WeibullAFTFitter,
+)
+from sksurv.metrics import brier_score, cumulative_dynamic_auc
 from sksurv.nonparametric import CensoringDistributionEstimator
 from sksurv.util import Surv
 from SurvivalEVAL.Evaluations.util import KaplanMeierArea, km_mean
+from xgbse import XGBSEDebiasedBCE
 
 KM_TOLERANCE = 1e-9  # float slack when reading a quantile off S(t)
 
@@ -127,6 +135,165 @@ def cox_stratified(
         coefficients=coefficients,
         baseline_cumhaz=curves,
         log_partial_hazard=np.asarray(log_hazard, dtype=np.float64),
+    )
+
+
+AFT_FAMILIES = ("weibull", "lognormal", "loglogistic")  # DECISIONS C4
+AFT_MIN_DAYS = 1.0 / 1440.0  # AFT needs t > 0: a payment in the landmark's minute -> 1 minute
+
+
+@dataclass(frozen=True)
+class AftFit:
+    """Parametric AFT, family chosen by AIC on train (C4).
+
+    p_paid[i, k] = P(paid by times[k] | x_i); median may be inf or far past the train
+    follow-up: B10 allows reporting only values up to day 90, so callers clip.
+    """
+
+    family: str
+    aic: dict[str, float]
+    times: npt.NDArray[np.float64]
+    p_paid: npt.NDArray[np.float64]
+    median: npt.NDArray[np.float64]
+    coefficients: pd.Series
+    survival_at: npt.NDArray[np.float64]  # S(at_days[i] | x_i); NaN when not asked
+
+
+def _aft_fitter(
+    family: str, penalizer: float
+) -> WeibullAFTFitter | LogNormalAFTFitter | LogLogisticAFTFitter:
+    if family == "weibull":
+        return WeibullAFTFitter(penalizer=penalizer)
+    if family == "lognormal":
+        return LogNormalAFTFitter(penalizer=penalizer)
+    if family == "loglogistic":
+        return LogLogisticAFTFitter(penalizer=penalizer)
+    msg = f"unknown AFT family {family!r}"
+    raise ValueError(msg)
+
+
+def aft_best(
+    train: pd.DataFrame,
+    predict_for: pd.DataFrame,
+    features: list[str],
+    duration_col: str,
+    event_col: str,
+    times: npt.NDArray[np.float64],
+    penalizer: float,
+    at_days: npt.NDArray[np.float64] | None = None,
+) -> AftFit:
+    """Fit every AFT family on train, keep the lowest AIC, predict P(paid by t) and the median.
+
+    `at_days` (one per predict_for row, >= 0): also S(at_days[i] | x_i), to the nearest day.
+    """
+    data = train[[*features, duration_col, event_col]].copy()
+    data[duration_col] = data[duration_col].clip(lower=AFT_MIN_DAYS)
+    fitted: dict[str, WeibullAFTFitter | LogNormalAFTFitter | LogLogisticAFTFitter] = {}
+    aic: dict[str, float] = {}
+    for family in AFT_FAMILIES:
+        fitter = _aft_fitter(family, penalizer)
+        fitter.fit(data, duration_col=duration_col, event_col=event_col)
+        fitted[family] = fitter
+        aic[family] = float(fitter.AIC_)
+    family = min(aic, key=lambda name: aic[name])
+    best = fitted[family]
+    rows = predict_for[features]
+    survival = best.predict_survival_function(rows, times=times)
+    p_paid = 1.0 - survival.to_numpy(dtype=np.float64).T  # lifelines: times x rows
+    median = np.asarray(best.predict_median(rows), dtype=np.float64).reshape(-1)
+    survival_at = np.full(len(rows), np.nan)
+    if at_days is not None:
+        # one horizon per row: read S on a whole-day grid, at the row's horizon rounded
+        grid = np.arange(0.0, float(np.ceil(at_days.max())) + 1.0)
+        on_grid = best.predict_survival_function(rows, times=grid).to_numpy(dtype=np.float64)
+        day = np.clip(np.rint(at_days), 0, len(grid) - 1).astype(np.int64)
+        survival_at = on_grid[day, np.arange(len(rows))]
+    params = best.params_
+    names = [" ".join(str(part) for part in name) for name in params.index]
+    return AftFit(
+        family=family,
+        aic=aic,
+        times=times,
+        p_paid=p_paid,
+        median=median,
+        coefficients=pd.Series(params.to_numpy(dtype=np.float64), index=names),
+        survival_at=survival_at,
+    )
+
+
+XGBSE_BIN_DAYS = 5.0
+XGBSE_MAX_DAYS = 150.0
+
+
+@dataclass(frozen=True)
+class SurvivalGrid:
+    """S(times[k] | x_i) = survival[i, k]; a step function between the grid times."""
+
+    times: npt.NDArray[np.float64]
+    survival: npt.NDArray[np.float64]
+
+    def at(self, t: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        """S(t_i | x_i) for one time per row: the last grid time <= t_i (1 before the first)."""
+        index = np.searchsorted(self.times, t, side="right") - 1
+        rows = np.arange(len(t))
+        return np.where(index >= 0, self.survival[rows, np.maximum(index, 0)], 1.0)
+
+
+def xgbse_bins(
+    durations: npt.NDArray[np.float64], observed: npt.NDArray[np.bool_]
+) -> npt.NDArray[np.float64]:
+    """5-day bins up to the 99th percentile of the event times (at most 150 days).
+
+    xgbse fits one logistic regression per bin and fails on a bin with no observations, which
+    happens past the train follow-up (fold 2 follows train up to 138 days).
+    """
+    q99 = float(np.quantile(durations[observed], 0.99))
+    upper = min(XGBSE_MAX_DAYS, XGBSE_BIN_DAYS * np.floor(q99 / XGBSE_BIN_DAYS))
+    return np.arange(XGBSE_BIN_DAYS, upper + XGBSE_BIN_DAYS / 2, XGBSE_BIN_DAYS)
+
+
+def xgbse_debiased_bce(
+    train: pd.DataFrame,
+    predict_for: pd.DataFrame,
+    features: list[str],
+    duration_col: str,
+    event_col: str,
+) -> SurvivalGrid:
+    """xgbse XGBSEDebiasedBCE with its default parameters (C4 challenger, not tuned)."""
+    durations = train[duration_col].to_numpy(dtype=np.float64).clip(min=AFT_MIN_DAYS)
+    observed = train[event_col].to_numpy(dtype=bool)
+    bins = xgbse_bins(durations, observed)
+    model = XGBSEDebiasedBCE()
+    model.fit(train[features], Surv.from_arrays(observed, durations), time_bins=bins.tolist())
+    survival = model.predict(predict_for[features])
+    return SurvivalGrid(bins, np.asarray(survival, dtype=np.float64))
+
+
+@dataclass(frozen=True)
+class TimeMetrics:
+    """Time-dependent AUC and Brier score at each time (scikit-survival)."""
+
+    times: npt.NDArray[np.float64]
+    auc: npt.NDArray[np.float64]
+    brier: npt.NDArray[np.float64]
+
+
+def auc_and_brier(
+    train_time: npt.NDArray[np.float64],
+    train_event: npt.NDArray[np.bool_],
+    test_time: npt.NDArray[np.float64],
+    test_event: npt.NDArray[np.bool_],
+    p_paid: npt.NDArray[np.float64],
+    times: npt.NDArray[np.float64],
+) -> TimeMetrics:
+    """Cumulative/dynamic AUC with P(paid by t) as the risk score, and the IPCW Brier score of
+    S(t) = 1 - P(paid by t). `p_paid` has one column per time."""
+    train = Surv.from_arrays(train_event, train_time)
+    test = Surv.from_arrays(test_event, test_time)
+    auc, _ = cumulative_dynamic_auc(train, test, p_paid, times)
+    _, brier = brier_score(train, test, 1.0 - p_paid, times)
+    return TimeMetrics(
+        times, np.asarray(auc, dtype=np.float64), np.asarray(brier, dtype=np.float64)
     )
 
 
