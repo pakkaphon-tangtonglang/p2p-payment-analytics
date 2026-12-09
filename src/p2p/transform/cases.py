@@ -1,4 +1,4 @@
-"""Run sql/02-04: one row per case with outcome, compliance and the "slower than typical" labels."""
+"""Run sql/02-05: one row per case: outcome, compliance, "slower than typical" labels, DA flags."""
 
 import duckdb
 import numpy as np
@@ -9,6 +9,7 @@ from p2p.transform.quality import SQL_DIR
 CASES_SQL = SQL_DIR / "02_cases.sql"
 COMPLIANCE_SQL = SQL_DIR / "03_compliance.sql"
 SLOW_LABELS_SQL = SQL_DIR / "04_slow_labels.sql"
+FLAGS_SQL = SQL_DIR / "05_case_flags.sql"
 
 # Train/test cutoff T (D-B4 rev. 1.1, D-B9 3.7)
 SPLIT_CUTOFF = pd.Timestamp("2018-10-11T00:00:00Z")
@@ -40,6 +41,7 @@ def build_cases(
     )
     con.execute(CASES_SQL.read_text(encoding="utf-8"))
     con.execute(COMPLIANCE_SQL.read_text(encoding="utf-8"))
+    con.execute(FLAGS_SQL.read_text(encoding="utf-8"))
 
 
 def build_cases_as_of(
@@ -94,10 +96,13 @@ def read_case_table(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
             case_compliance.ci_without_ir,
             case_compliance.cancel_without_target,
             case_slow.slow_p75,
-            case_slow.urgent_p90
+            case_slow.urgent_p90,
+            case_flags.paid_while_deleted,
+            case_flags.stale_180
         FROM cases
         INNER JOIN case_compliance ON cases.case_id = case_compliance.case_id
         INNER JOIN case_slow ON cases.case_id = case_slow.case_id
+        INNER JOIN case_flags ON cases.case_id = case_flags.case_id
         ORDER BY cases.case_id
     """
     return con.sql(query).df().rename(columns={"in_l1": "in_L1", "in_l2": "in_L2"})

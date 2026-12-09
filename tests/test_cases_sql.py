@@ -36,6 +36,8 @@ BOOL_COLUMNS = [
     "in_L2",
     "slow_p75",
     "urgent_p90",
+    "paid_while_deleted",
+    "stale_180",
 ]
 NUMBER_COLUMNS = [
     "first_payment_days",

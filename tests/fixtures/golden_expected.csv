@@ -1,21 +1,35 @@
-case_id,item_category,in_payment_model,first_payment_days,event_observed,duration_days,deleted_for_real,is_complete,compliant,compliant_ckm,n_cycles,ci_without_ir,cancel_without_target,in_L1,l1_days,in_L2,l2_days,slow_p75,urgent_p90,consignment_gr_days,consignment_event_observed,consignment_duration_days,split
-4507000001_00001,"3-way match, invoice after GR",True,70.0000,1,70.0000,False,True,True,True,1,False,False,True,19.0000,True,31.0000,False,False,,,,train
-4507000002_00001,"3-way match, invoice before GR",True,63.2500,1,63.2500,False,True,True,True,1,False,False,True,14.5000,True,9.0000,True,False,,,,train
-4507000003_00001,"3-way match, invoice before GR",True,30.0000,1,30.0000,False,True,False,False,1,False,False,True,11.0000,True,4.0000,False,False,,,,train
-4507000004_00001,"3-way match, invoice before GR",True,18.0000,1,18.0000,False,True,False,False,1,True,True,False,,False,,False,False,,,,train
-4507000005_00001,"3-way match, invoice after GR",True,45.0000,1,45.0000,False,True,True,False,2,False,False,True,10.0000,True,20.0000,False,False,,,,train
-4507000006_00001,"3-way match, invoice before GR",True,,0,80.0000,True,False,,,0,False,False,True,7.0000,True,15.0000,True,,,,,train
-4507000007_00001,"3-way match, invoice after GR",True,28.0000,1,28.0000,False,True,True,False,2,False,False,True,7.0000,True,14.0000,False,False,,,,train
-4507000008_00001,"3-way match, invoice before GR",True,,0,20.0000,True,False,,,0,False,False,False,,False,,,,,,,train
-4507000009_00001,Consignment,False,,,,False,True,True,True,0,False,False,False,,False,,,,12.0000,1,12.0000,train
-4507000010_00001,"3-way match, invoice before GR",True,,0,48.0653,False,False,,,0,False,False,True,19.0000,True,38.0000,,,,,,test
-4507000011_00001,2-way match,True,14.6243,1,14.6243,False,True,True,False,2,False,False,False,,False,,,,,,,train
-4507000012_00001,"3-way match, invoice after GR",True,190.0000,1,190.0000,False,True,False,True,1,False,False,True,10.0000,True,22.0000,True,True,,,,train
-4507000013_00001,"3-way match, invoice before GR",True,40.0000,1,40.0000,False,True,True,True,1,False,False,True,9.0000,True,14.0000,False,False,,,,test
-4507000014_00001,"3-way match, invoice after GR",True,100.0000,1,100.0000,False,True,True,True,1,False,False,True,10.0000,True,20.0000,True,False,,,,train
-4507000015_00001,"3-way match, invoice before GR",True,,0,60.0000,True,False,,,0,False,False,False,,False,,,,,,,train
-4507000016_00001,"3-way match, invoice before GR",True,35.0000,1,35.0000,False,True,True,True,1,False,False,True,7.0000,True,14.0000,False,False,,,,train
-4507000017_00001,Consignment,False,,,,True,False,,,0,False,False,False,,False,,,,,0,20.0000,train
-4507000018_00001,"3-way match, invoice before GR",True,30.0000,1,30.0000,False,True,True,True,1,False,False,True,7.0000,True,9.0000,False,False,,,,train
-4507000018_00002,"3-way match, invoice before GR",True,30.0000,1,30.0000,False,True,True,True,1,False,False,True,5.0000,True,9.0000,False,False,,,,train
-4507000019_00001,"3-way match, invoice after GR",True,40.0000,1,40.0000,False,True,True,False,1,False,False,True,5.0000,True,10.0000,False,False,,,,train
+case_id,item_category,in_payment_model,first_payment_days,event_observed,duration_days,deleted_for_real,is_complete,compliant,compliant_ckm,n_cycles,ci_without_ir,cancel_without_target,in_L1,l1_days,in_L2,l2_days,slow_p75,urgent_p90,consignment_gr_days,consignment_event_observed,consignment_duration_days,split,paid_while_deleted,stale_180
+4507000001_00001,"3-way match, invoice after GR",True,70.0000,1,70.0000,False,True,True,True,1,False,False,True,19.0000,True,31.0000,False,False,,,,train,False,False
+4507000002_00001,"3-way match, invoice before GR",True,63.2500,1,63.2500,False,True,True,True,1,False,False,True,14.5000,True,9.0000,True,False,,,,train,False,False
+4507000003_00001,"3-way match, invoice before GR",True,30.0000,1,30.0000,False,True,False,False,1,False,False,True,11.0000,True,4.0000,False,False,,,,train,False,False
+4507000004_00001,"3-way match, invoice before GR",True,18.0000,1,18.0000,False,True,False,False,1,True,True,False,,False,,False,False,,,,train,False,False
+4507000005_00001,"3-way match, invoice after GR",True,45.0000,1,45.0000,False,True,True,False,2,False,False,True,10.0000,True,20.0000,False,False,,,,train,False,False
+4507000006_00001,"3-way match, invoice before GR",True,,0,80.0000,True,False,,,0,False,False,True,7.0000,True,15.0000,True,,,,,train,False,False
+4507000007_00001,"3-way match, invoice after GR",True,28.0000,1,28.0000,False,True,True,False,2,False,False,True,7.0000,True,14.0000,False,False,,,,train,False,False
+4507000008_00001,"3-way match, invoice before GR",True,,0,20.0000,True,False,,,0,False,False,False,,False,,,,,,,train,False,False
+4507000009_00001,Consignment,False,,,,False,True,True,True,0,False,False,False,,False,,,,12.0000,1,12.0000,train,False,
+4507000010_00001,"3-way match, invoice before GR",True,,0,48.0653,False,False,,,0,False,False,True,19.0000,True,38.0000,,,,,,test,False,False
+4507000011_00001,2-way match,True,14.6243,1,14.6243,False,True,True,False,2,False,False,False,,False,,,,,,,train,False,False
+4507000012_00001,"3-way match, invoice after GR",True,190.0000,1,190.0000,False,True,False,True,1,False,False,True,10.0000,True,22.0000,True,True,,,,train,False,False
+4507000013_00001,"3-way match, invoice before GR",True,40.0000,1,40.0000,False,True,True,True,1,False,False,True,9.0000,True,14.0000,False,False,,,,test,False,False
+4507000014_00001,"3-way match, invoice after GR",True,100.0000,1,100.0000,False,True,True,True,1,False,False,True,10.0000,True,20.0000,True,False,,,,train,False,False
+4507000015_00001,"3-way match, invoice before GR",True,,0,60.0000,True,False,,,0,False,False,False,,False,,,,,,,train,False,False
+4507000016_00001,"3-way match, invoice before GR",True,35.0000,1,35.0000,False,True,True,True,1,False,False,True,7.0000,True,14.0000,False,False,,,,train,True,False
+4507000017_00001,Consignment,False,,,,True,False,,,0,False,False,False,,False,,,,,0,20.0000,train,False,
+4507000018_00001,"3-way match, invoice before GR",True,30.0000,1,30.0000,False,True,True,True,1,False,False,True,7.0000,True,9.0000,False,False,,,,train,False,False
+4507000018_00002,"3-way match, invoice before GR",True,30.0000,1,30.0000,False,True,True,True,1,False,False,True,5.0000,True,9.0000,False,False,,,,train,False,False
+4507000019_00001,"3-way match, invoice after GR",True,40.0000,1,40.0000,False,True,True,False,1,False,False,True,5.0000,True,10.0000,False,False,,,,train,False,False
+4507000021_00001,"3-way match, invoice before GR",True,36.0000,1,36.0000,False,True,True,True,1,False,False,False,,True,2.0000,False,False,,,,train,True,False
+4507000022_00001,"3-way match, invoice before GR",True,24.0000,1,24.0000,False,True,True,True,1,False,False,True,16.0000,True,1.0000,False,False,,,,train,False,False
+4507000023_00001,"3-way match, invoice before GR",True,,0,20.0000,True,False,,,0,False,False,False,,True,5.0000,,,,,,train,False,False
+4507000024_00001,"3-way match, invoice before GR",True,,0,290.1486,False,False,,,0,False,False,True,7.0000,True,2.0000,True,True,,,,train,False,True
+4507000025_00001,"3-way match, invoice before GR",True,,0,180.0000,False,False,,,0,False,False,False,,True,3.0000,True,True,,,,train,False,False
+4507000026_00001,"3-way match, invoice before GR",True,29.0000,1,29.0000,False,True,True,True,1,False,False,True,4.0000,True,2.0000,False,False,,,,train,False,False
+4507000027_00001,"3-way match, invoice before GR",True,24.0000,1,24.0000,False,True,True,True,1,False,False,True,7.0000,True,2.0000,False,False,,,,train,False,False
+4507000028_00001,"3-way match, invoice before GR",True,31.0000,1,31.0000,False,True,True,True,1,False,False,True,7.0000,True,2.0000,False,False,,,,train,False,False
+4507000029_00001,"3-way match, invoice before GR",True,31.0000,1,31.0000,False,True,True,True,1,False,False,True,7.0000,True,2.0000,False,False,,,,test,False,False
+4507000030_00001,"3-way match, invoice before GR",True,39.0000,1,39.0000,False,True,True,True,1,False,False,True,3.0000,True,3.0000,False,False,,,,train,False,False
+4507000031_00001,"3-way match, invoice after GR",True,,0,351.1486,False,False,,,0,False,False,True,19.0000,True,2.0000,True,True,,,,train,False,True
+4507000032_00001,2-way match,True,,0,323.1486,False,False,,,0,False,False,False,,True,4.0000,,,,,,train,False,True
+4507000033_00001,"3-way match, invoice after GR",True,200.0000,1,200.0000,False,True,True,True,1,False,False,True,7.0000,True,12.0000,True,True,,,,train,False,False
+4507000034_00001,Consignment,False,,,,False,False,,,0,False,False,False,,False,,,,,0,323.1486,train,False,

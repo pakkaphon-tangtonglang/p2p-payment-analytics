@@ -35,10 +35,10 @@ def _facts(events: pd.DataFrame) -> dict[str, str]:
 
 def test_golden_fixture_facts() -> None:
     facts = _facts(_golden_events())
-    assert facts["n_cases"] == "20"
-    assert facts["n_events"] == "99"
+    assert facts["n_cases"] == "34"
+    assert facts["n_events"] == "158"
     assert facts["cases_without_exactly_one_create"] == "0"
-    assert facts["create_ts_min"] == "2018-01-10T10:00:00Z"
+    assert facts["create_ts_min"] == "2018-01-08T10:00:00Z"
     assert facts["create_ts_max"] == "2018-12-01T12:00:00Z"
     # C10's Remove Payment Block sits exactly on log end; its 2020 "Vendor creates" is ignored
     assert facts["log_end"] == "2019-01-18T13:34:00Z"
@@ -48,10 +48,10 @@ def test_golden_fixture_facts() -> None:
     assert facts["same_time_repeats"] == "0"
     assert facts["consignment_cases_with_ir_or_ci"] == "0"
     assert facts["two_way_cases_with_gr"] == "0"
-    assert facts["cases: 3-way match, invoice before GR"] == "11"
-    assert facts["cases: 3-way match, invoice after GR"] == "6"
-    assert facts["cases: 2-way match"] == "1"
-    assert facts["cases: Consignment"] == "2"
+    assert facts["cases: 3-way match, invoice before GR"] == "21"
+    assert facts["cases: 3-way match, invoice after GR"] == "8"
+    assert facts["cases: 2-way match"] == "2"
+    assert facts["cases: Consignment"] == "3"
 
 
 def test_each_problem_is_counted() -> None:
