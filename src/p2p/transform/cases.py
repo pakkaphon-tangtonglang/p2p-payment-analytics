@@ -17,16 +17,44 @@ THRESHOLD_COLUMNS = ["item_category", "p75_days", "p90_days"]
 
 
 def build_cases(
-    con: duckdb.DuckDBPyConnection, events: pd.DataFrame, split_cutoff: pd.Timestamp
+    con: duckdb.DuckDBPyConnection,
+    events: pd.DataFrame,
+    split_cutoff: pd.Timestamp,
+    observed_until: pd.Timestamp | None = None,
 ) -> None:
-    """Register `events` as raw_events and build tables core_events, cases, case_compliance."""
+    """Register `events` as raw_events and build tables core_events, cases, case_compliance.
+
+    `observed_until` = None: censor at the log's own end (D-B6). Use `build_cases_as_of` for a
+    view as of an earlier moment.
+    """
     con.register("raw_events", events)
     con.execute(
-        "CREATE OR REPLACE TABLE run_params AS SELECT ?::TIMESTAMPTZ AS split_cutoff",
-        [split_cutoff.to_pydatetime()],
+        """
+        CREATE OR REPLACE TABLE run_params AS
+        SELECT ?::TIMESTAMPTZ AS split_cutoff, ?::TIMESTAMPTZ AS observed_until
+        """,
+        [
+            split_cutoff.to_pydatetime(),
+            None if observed_until is None else observed_until.to_pydatetime(),
+        ],
     )
     con.execute(CASES_SQL.read_text(encoding="utf-8"))
     con.execute(COMPLIANCE_SQL.read_text(encoding="utf-8"))
+
+
+def build_cases_as_of(
+    con: duckdb.DuckDBPyConnection, events: pd.DataFrame, cutoff: pd.Timestamp
+) -> None:
+    """The case tables as they looked at `cutoff` (glossary "วันตัด T": train = censor at T).
+
+    Keeps only items created before `cutoff` and only events before it, then censors at
+    `cutoff`: a payment, delete or reactivate after it is unknown in this view.
+    """
+    is_create = events["activity"] == "Create Purchase Order Item"
+    first_create = events.loc[is_create].groupby("case_id")["timestamp"].min()
+    created_before = first_create.index[first_create < cutoff]
+    known = events.loc[events["case_id"].isin(created_before) & (events["timestamp"] < cutoff)]
+    build_cases(con, known.reset_index(drop=True), cutoff, observed_until=cutoff)
 
 
 def build_slow_labels(con: duckdb.DuckDBPyConnection, thresholds: pd.DataFrame) -> None:

@@ -1,6 +1,8 @@
 -- 02_cases: one row per PO item (case): payment outcome, deletes, landmarks, split.
 -- Inputs: view raw_events (case_id, activity, event_seq, timestamp, item_category,
---         purchasing_document) and table run_params (split_cutoff TIMESTAMPTZ).
+--         purchasing_document) and table run_params (split_cutoff TIMESTAMPTZ,
+--         observed_until TIMESTAMPTZ: NULL = the log's own end; set = a view as of that moment,
+--         where raw_events must already hold only what was known before it).
 -- Outputs: table core_events (system events in order, cancels matched) and table cases.
 -- Spec: DECISIONS B1-B3, B6, B9 · executable spec: tests/fixtures/golden_*.csv
 -- Time unit: t_days = seconds since the case's Create / 86400, UTC, not rounded (D-B9 2.1).
@@ -161,9 +163,13 @@ LEFT JOIN reversal_clearings
 
 CREATE OR REPLACE TABLE cases AS
 WITH
--- D-B6: censor date = last system event (core_events already excludes "Vendor creates")
+-- D-B6: censor date = last system event (core_events already excludes "Vendor creates").
+-- run_params.observed_until (training view, glossary "วันตัด T") replaces it when set.
 log_end AS (
-    SELECT MAX(event_ts) AS log_end_ts
+    SELECT
+        COALESCE(
+            (SELECT run_params.observed_until FROM run_params), MAX(core_events.event_ts)
+        ) AS log_end_ts
     FROM core_events
 ),
 
