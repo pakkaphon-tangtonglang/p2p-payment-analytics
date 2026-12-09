@@ -1,4 +1,4 @@
-"""events.parquet -> data/processed/p2p.duckdb + marts/cases.parquet, stopping on any failed check.
+"""events.parquet -> p2p.duckdb + marts (cases, variants), stopping on any failed check.
 
 Run from the project root:  python -m p2p.transform.run
 """
@@ -12,10 +12,13 @@ import pandas as pd
 from p2p.ingest.xes import read_events
 from p2p.transform.cases import SPLIT_CUTOFF, build_cases, build_slow_labels, read_case_table
 from p2p.transform.quality import QUALITY_EXPECTATIONS, check_quality, run_quality
+from p2p.transform.variants import build_variants, read_variant_tables
 
 EVENTS_PARQUET = Path("data/processed/events.parquet")
 DUCKDB_FILE = Path("data/processed/p2p.duckdb")
 CASES_PARQUET = Path("data/processed/marts/cases.parquet")
+VARIANT_COUNTS_PARQUET = CASES_PARQUET.with_name("variant_counts.parquet")
+VARIANT_COVERAGE_PARQUET = CASES_PARQUET.with_name("variant_coverage.parquet")
 
 # P75/P90 come from Kaplan-Meier on the training period (later step); until then no labels.
 NO_THRESHOLDS = pd.DataFrame(columns=["item_category", "p75_days", "p90_days"])
@@ -43,11 +46,20 @@ def transform(events_path: Path, db_path: Path, cases_path: Path) -> None:
         build_cases(con, events, SPLIT_CUTOFF)
         build_slow_labels(con, NO_THRESHOLDS)
         cases = read_case_table(con)
+        build_variants(con)
+        variant_counts, variant_coverage = read_variant_tables(con)
 
     check_case_table(cases, int(facts["n_cases"]))
     cases_path.parent.mkdir(parents=True, exist_ok=True)
     cases.to_parquet(cases_path, index=False)
     log.info("wrote %s (%s rows)", cases_path, f"{len(cases):,}")
+    whole_log = variant_coverage.loc[variant_coverage["item_category"] == "All", "n_cases"]
+    if whole_log.tolist() != [len(cases)] * 2:  # exact and collapsed
+        msg = "variant counts do not add up to the number of cases"
+        raise ValueError(msg)
+    variant_counts.to_parquet(cases_path.with_name(VARIANT_COUNTS_PARQUET.name), index=False)
+    variant_coverage.to_parquet(cases_path.with_name(VARIANT_COVERAGE_PARQUET.name), index=False)
+    log.info("variant coverage:\n%s", variant_coverage.to_string(index=False))
 
 
 def main() -> None:
