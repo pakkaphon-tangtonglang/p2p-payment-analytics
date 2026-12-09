@@ -91,3 +91,10 @@ case_id,activity,event_seq,timestamp,item_category,vendor,purchasing_document,it
 4507000018_00002,Record Goods Receipt,90,2018-10-25T08:00:00Z,"3-way match, invoice before GR",vendorID_0118,4507000018,Standard
 4507000018_00002,Record Invoice Receipt,91,2018-10-29T08:00:00Z,"3-way match, invoice before GR",vendorID_0118,4507000018,Standard
 4507000018_00002,Clear Invoice,92,2018-11-19T08:00:00Z,"3-way match, invoice before GR",vendorID_0118,4507000018,Standard
+4507000019_00001,Create Purchase Order Item,93,2018-04-02T09:00:00Z,"3-way match, invoice after GR",vendorID_0119,4507000019,Standard
+4507000019_00001,Record Goods Receipt,94,2018-04-07T09:00:00Z,"3-way match, invoice after GR",vendorID_0119,4507000019,Standard
+4507000019_00001,Record Invoice Receipt,95,2018-04-12T09:00:00Z,"3-way match, invoice after GR",vendorID_0119,4507000019,Standard
+4507000019_00001,Cancel Invoice Receipt,96,2018-04-22T09:00:00Z,"3-way match, invoice after GR",vendorID_0119,4507000019,Standard
+4507000019_00001,Clear Invoice,97,2018-04-22T09:30:00Z,"3-way match, invoice after GR",vendorID_0119,4507000019,Standard
+4507000019_00001,Record Invoice Receipt,98,2018-04-27T09:00:00Z,"3-way match, invoice after GR",vendorID_0119,4507000019,Standard
+4507000019_00001,Clear Invoice,99,2018-05-12T09:00:00Z,"3-way match, invoice after GR",vendorID_0119,4507000019,Standard

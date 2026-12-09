@@ -18,3 +18,4 @@ case_id,item_category,in_payment_model,first_payment_days,event_observed,duratio
 4507000017_00001,Consignment,False,,,,True,False,,,0,False,False,False,,False,,,,,0,20.0000,train
 4507000018_00001,"3-way match, invoice before GR",True,30.0000,1,30.0000,False,True,True,True,1,False,False,True,7.0000,True,9.0000,False,False,,,,train
 4507000018_00002,"3-way match, invoice before GR",True,30.0000,1,30.0000,False,True,True,True,1,False,False,True,5.0000,True,9.0000,False,False,,,,train
+4507000019_00001,"3-way match, invoice after GR",True,40.0000,1,40.0000,False,True,True,False,1,False,False,True,5.0000,True,10.0000,False,False,,,,train
