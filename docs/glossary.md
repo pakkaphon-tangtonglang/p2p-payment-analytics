@@ -119,6 +119,10 @@ Classification ใช้ case แบบนี้ไม่ได้ (ต้อง
 ตัวอย่าง: Create → GR → SES → SES → IR → GR = ตรงตัว 6 ขั้น · ยุบซ้ำ = Create → GR → SES → IR → GR
 ทุกตาราง/กราฟต้องบอกว่าใช้แบบไหน · Case ที่ยังเปิดมีเส้นทางไม่จบ → นับแยก (`n_complete`)
 
+**Rework** (B13)
+event ที่บันทึกซ้ำหรือแก้ของที่บันทึกไปแล้ว: Change Price, Change Quantity, Cancel Goods Receipt, Cancel Invoice Receipt, Cancel Subsequent Invoice · ไม่นับ Change Approval, Change Delivery Indicator, Change Storage Location ฯลฯ
+ตัวอย่าง: Create → Change Quantity → GR → Cancel GR → GR = rework 2 ครั้ง
+
 ## Worklist
 
 **Snapshot "วันนี้" (as_of)**

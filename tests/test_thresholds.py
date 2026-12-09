@@ -147,3 +147,12 @@ def test_thresholds_ignore_everything_after_the_cutoff() -> None:
         thresholds, km = learn_thresholds(variant, CUTOFF)
         pd.testing.assert_frame_equal(thresholds, base_thresholds)
         pd.testing.assert_frame_equal(km, base_km)
+
+
+def test_km_quantile_counts_an_exact_share_despite_float_rounding() -> None:
+    # 8 items paid one by one: S after the 6th = 7/8 * 6/7 * ... * 2/3 = 0.25 on paper, but the
+    # float product lands a hair above 0.25; 75% are paid on day 6 all the same
+    durations = np.arange(1.0, 9.0)
+    observed = np.array([True] * 7 + [False])
+    (slow,) = km_quantiles(durations, observed, [0.75])
+    assert slow.days == 6.0

@@ -10,10 +10,11 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 from lifelines import CoxPHFitter, KaplanMeierFitter
-from lifelines.utils import qth_survival_time
 from sksurv.nonparametric import CensoringDistributionEstimator
 from sksurv.util import Surv
 from SurvivalEVAL.Evaluations.util import KaplanMeierArea, km_mean
+
+KM_TOLERANCE = 1e-9  # float slack when reading a quantile off S(t)
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,11 @@ def km_quantiles(
     observed: npt.NDArray[np.bool_],
     shares: list[float],
 ) -> list[KmQuantile]:
-    """Fit Kaplan-Meier once and read the first time S(t) <= 1 - share for each share."""
+    """Fit Kaplan-Meier once and read the first time S(t) <= 1 - share for each share.
+
+    S(t) is a product of floats, so an exact 1 - share can land a hair above it (7/8 * 6/7 *
+    ... = 0.25000000000000006): compare with KM_TOLERANCE, as sql/08_throughput.sql does.
+    """
     if len(durations) == 0 or len(durations) != len(observed):
         msg = f"need matching non-empty arrays, got {len(durations)} and {len(observed)}"
         raise ValueError(msg)
@@ -47,8 +52,8 @@ def km_quantiles(
     lowest = float(curve.min())
     results: list[KmQuantile] = []
     for share in shares:
-        days = float(qth_survival_time(1.0 - share, curve))
-        results.append(KmQuantile(share, days if np.isfinite(days) else None, lowest))
+        reached = curve.index[curve.to_numpy() <= 1.0 - share + KM_TOLERANCE]
+        results.append(KmQuantile(share, float(reached[0]) if len(reached) else None, lowest))
     return results
 
 
