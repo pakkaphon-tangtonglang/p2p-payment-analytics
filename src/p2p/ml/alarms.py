@@ -155,6 +155,8 @@ class AlarmSet:
     slow: BoolArray
     rule_hit: BoolArray  # rule a or b fired before the item's P75 day
     landmark_ts: pd.Series  # when the model alarm would go out
+    vendor: pd.Series
+    value_eur: FloatArray  # net worth of the item at its first Create
 
 
 def eligible_rows(
@@ -220,6 +222,7 @@ def fold_alarm_sets(
     labels = slow_labels(eval_events, thresholds, as_of=label_end)
     feature_labels = vendor_labels(eval_events, labels)
     train_events = before_t.loc[before_t["timestamp"] < cutoff].reset_index(drop=True)
+    vendor_of = eval_events.drop_duplicates("case_id").set_index("case_id")["vendor"]
     sets: list[AlarmSet] = []
     for landmark in ft.LANDMARKS:
         data = build_landmark_data(
@@ -241,6 +244,8 @@ def fold_alarm_sets(
                 rows["label"].to_numpy(dtype=float) == 1.0,
                 rule_hits_before(first_hits, rows),
                 rows["landmark_ts"],
+                rows["case_id"].map(vendor_of),
+                np.expm1(data.evaluate["log_value"].to_numpy(dtype=float)),
             )
         )
     return sets

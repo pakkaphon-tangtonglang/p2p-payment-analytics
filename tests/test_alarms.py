@@ -21,6 +21,8 @@ def _set(p: list[float], slow: list[bool], rule: list[bool]) -> al.AlarmSet:
         slow=np.array(slow, dtype=bool),
         rule_hit=np.array(rule, dtype=bool),
         landmark_ts=pd.Series(pd.date_range("2018-08-01", periods=n, freq="D", tz="UTC")),
+        vendor=pd.Series([f"v{i % 2}" for i in range(n)]),
+        value_eur=np.full(n, 100.0),
     )
 
 
