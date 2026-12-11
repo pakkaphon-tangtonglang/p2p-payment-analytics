@@ -11,6 +11,7 @@ then widen both by the margin that makes 80% of a calibration set fall inside. U
 pair of levels for everyone (intervals.py), each item keeps its own width.
 """
 
+import itertools
 import math
 
 import numpy as np
@@ -110,3 +111,27 @@ def state_quantiles(
         str(cell): float(value)
         for cell, value in frame.groupby("cell")["y"].quantile(quantile).items()
     }
+
+
+def split_by_po(
+    rows: pd.DataFrame, calibration_share: float, seed: int
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Train and calibration rows from the same weeks, split by purchase order: every week's
+    shock (how big the coming payment runs are) shows up in the calibration scores, and no
+    PO sits on both sides."""
+    documents = rows["purchasing_document"].drop_duplicates().sort_values().to_numpy()
+    rng = np.random.default_rng(seed)
+    chosen = rng.random(len(documents)) < calibration_share
+    in_cal = rows["purchasing_document"].isin(documents[chosen]).to_numpy()
+    return rows.loc[~in_cal].reset_index(drop=True), rows.loc[in_cal].reset_index(drop=True)
+
+
+def week_blocks(weeks: list[pd.Timestamp], n_blocks: int) -> list[list[pd.Timestamp]]:
+    """Consecutive weeks in `n_blocks` blocks of near-equal size, for cross-fitting by week:
+    a calibration score then always comes from a model that never saw that week."""
+    ordered = sorted(weeks)
+    if len(ordered) < n_blocks:
+        msg = f"{len(ordered)} weeks cannot fill {n_blocks} blocks"
+        raise ValueError(msg)
+    edges = np.linspace(0, len(ordered), n_blocks + 1).round().astype(int)
+    return [ordered[a:b] for a, b in itertools.pairwise(edges.tolist())]

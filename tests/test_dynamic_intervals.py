@@ -14,6 +14,8 @@ from p2p.ml.dynamic_intervals import (
     group_margins,
     interval_summary,
     item_state,
+    split_by_po,
+    week_blocks,
 )
 
 SNAP = pd.Timestamp("2018-07-04T00:00:00Z")
@@ -95,3 +97,27 @@ def test_group_margins_give_each_group_its_own_coverage() -> None:
     for name in ("calm", "wild"):
         index = (group == name).to_numpy()
         assert interval_summary(y[index], widened[0][index], widened[1][index])["coverage"] >= 0.8
+
+
+def test_split_by_po_keeps_each_po_on_one_side_and_every_week_on_both() -> None:
+    rows = pd.DataFrame(
+        {
+            "purchasing_document": [f"po{i % 40}" for i in range(400)],
+            "snapshot": [SNAP + pd.Timedelta(weeks=(i // 40) % 4) for i in range(400)],
+        }
+    )
+    train, cal = split_by_po(rows, 0.25, seed=0)
+    assert len(train) + len(cal) == len(rows)
+    assert not set(train["purchasing_document"]) & set(cal["purchasing_document"])
+    assert set(train["snapshot"]) == set(cal["snapshot"]) == set(rows["snapshot"])
+    again = split_by_po(rows, 0.25, seed=0)[1]
+    assert again.equals(cal)
+
+
+def test_week_blocks_cover_every_week_once_in_order() -> None:
+    weeks = [SNAP + pd.Timedelta(weeks=i) for i in range(10)]
+    blocks = week_blocks(list(reversed(weeks)), 4)
+    assert sorted(len(b) for b in blocks) == [2, 2, 3, 3]
+    assert [w for b in blocks for w in b] == weeks
+    with pytest.raises(ValueError, match="cannot fill"):
+        week_blocks(weeks[:3], 4)

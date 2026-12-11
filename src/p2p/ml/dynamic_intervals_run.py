@@ -124,26 +124,11 @@ def baseline_bounds(
     ]
 
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    events = read_events(EVENTS_PARQUET)
-    before_t = events_before_split(events)
-    system = ~events["activity"].str.startswith("Vendor creates")
-    data_end = events.loc[system, "timestamp"].max()
-    if TEST_SNAPSHOT + pd.Timedelta(days=HORIZON_DAYS) > data_end:
-        msg = "the test snapshot is not followed for 90 days"
-        raise ValueError(msg)
-    train_outcomes = outcomes_as_of(before_t, SPLIT_CUTOFF)
-    history = terms_history(first_times(before_t), paid_times(three_way(train_outcomes)))
-    prior = float(history["log_lag"].mean())
-    train_snaps = wednesdays(FIRST_SNAPSHOT, CALIBRATION_FIRST - pd.Timedelta(days=1))
-    cal_snaps = wednesdays(CALIBRATION_FIRST, CALIBRATION_LAST)
-    train = with_target(build(before_t, train_outcomes, train_snaps, prior), train_outcomes)
-    cal = with_target(build(before_t, train_outcomes, cal_snaps, prior), train_outcomes)
-    full = outcomes_full_log(events)
-    test = with_target(build(events, full, [TEST_SNAPSHOT], prior), full)
-    log.info("rows: train %d, calibration %d, test %d", len(train), len(cal), len(test))
-
+def evaluate(
+    train: pd.DataFrame, cal: pd.DataFrame, test: pd.DataFrame
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """Every method fit on train, conformalized on cal, scored on test: overall and by state
+    rows. Adds each method's interval to `test` as low_<method> / high_<method>."""
     categories = {c: sorted(train[c].astype(str).unique().tolist()) for c in CATEGORICAL}
     methods = {
         "state baseline (no model)": baseline_bounds(train, [cal, test]),
@@ -185,6 +170,30 @@ def main() -> None:
             )
         test[f"low_{name}"], test[f"high_{name}"] = low, high
 
+    return overall, by_state
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    events = read_events(EVENTS_PARQUET)
+    before_t = events_before_split(events)
+    system = ~events["activity"].str.startswith("Vendor creates")
+    data_end = events.loc[system, "timestamp"].max()
+    if TEST_SNAPSHOT + pd.Timedelta(days=HORIZON_DAYS) > data_end:
+        msg = "the test snapshot is not followed for 90 days"
+        raise ValueError(msg)
+    train_outcomes = outcomes_as_of(before_t, SPLIT_CUTOFF)
+    history = terms_history(first_times(before_t), paid_times(three_way(train_outcomes)))
+    prior = float(history["log_lag"].mean())
+    train_snaps = wednesdays(FIRST_SNAPSHOT, CALIBRATION_FIRST - pd.Timedelta(days=1))
+    cal_snaps = wednesdays(CALIBRATION_FIRST, CALIBRATION_LAST)
+    train = with_target(build(before_t, train_outcomes, train_snaps, prior), train_outcomes)
+    cal = with_target(build(before_t, train_outcomes, cal_snaps, prior), train_outcomes)
+    full = outcomes_full_log(events)
+    test = with_target(build(events, full, [TEST_SNAPSHOT], prior), full)
+    log.info("rows: train %d, calibration %d, test %d", len(train), len(cal), len(test))
+
+    overall, by_state = evaluate(train, cal, test)
     overall_table = pd.DataFrame(overall)
     state_table = pd.DataFrame(by_state)
     best = MONDRIAN
