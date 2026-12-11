@@ -81,6 +81,14 @@ python -m p2p.ml.serving_build    # fit the selected models before T -> models/s
 uvicorn api.main:app --reload     # docs at http://127.0.0.1:8000/docs
 ```
 
+Or in a container (about 240 MB of packages: `requirements-api.txt` has no pandas, survival
+library or torch; `tests/test_api_image.py` checks the serving code imports nothing else):
+
+```bash
+docker build -t p2p-api .
+docker run -p 8000:8000 p2p-api
+```
+
 ```bash
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d '{
   "landmark": "L1", "item_category": "3-way match, invoice before GR",
@@ -100,7 +108,8 @@ NaN / infinity and facts that contradict the landmark get a 422. The models were
 2018 data: a demonstration, not a production service; retrain before real use
 ([reports/drift.md](reports/drift.md)). The bundle is plain JSON (coefficients,
 baselines, vendor history), so serving needs numpy, not a survival library;
-`serving_build` refuses to write it unless it reproduces the fitted models on every train row.
+`serving_build` refuses to write it unless it reproduces the fitted models on every train row
+and requests built from train rows encode exactly as training did (`serving_parity.py`).
 
 ## Related work
 

@@ -1,0 +1,9 @@
+# Send only what the Dockerfile copies: data/ alone is several GB.
+*
+!requirements-api.txt
+!src/p2p/__init__.py
+!src/p2p/ml/__init__.py
+!src/p2p/ml/serving.py
+!api/
+!models/serving_bundle.json
+api/__pycache__

@@ -1,0 +1,7 @@
+# Serving only (api/ + p2p.ml.serving): the bundle is plain numbers, so no survival
+# library, pandas or torch. Versions match requirements-lock.txt.
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+numpy==1.26.4
+scipy==1.17.1

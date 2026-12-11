@@ -8,7 +8,8 @@ levels of intervals.py (calibrated with the fold-3 model, an approximation for t
 Vendor history = what was known at T. Needs reports/models_selection.parquet,
 reports/alarms_thresholds.parquet and reports/intervals.parquet. Run from the project root:
     python -m p2p.ml.serving_build
-Writes models/serving_bundle.json.
+Also refuses unless requests built from train rows encode as training did
+(serving_parity.py). Writes models/serving_bundle.json.
 """
 
 import logging
@@ -24,10 +25,12 @@ from p2p.ml.landmark_models import (
     AFT_PENALIZER,
     COX_PENALIZER,
     HORIZONS,
+    EncodedColumn,
     LandmarkData,
     build_landmark_data,
     vendor_labels,
     with_category_flag,
+    with_raw_features,
 )
 from p2p.ml.serving import (
     AFTER_GR,
@@ -38,6 +41,7 @@ from p2p.ml.serving import (
     VendorHistory,
     survival,
 )
+from p2p.ml.serving_parity import check_parity
 from p2p.ml.signal_check import (
     SLOW_PRIOR,
     THREE_WAY,
@@ -63,7 +67,8 @@ AFT_SCALE = {"weibull": "rho_", "lognormal": "sigma_", "loglogistic": "beta_"}
 log = logging.getLogger(__name__)
 
 
-def bundle_columns(data: LandmarkData) -> list[dict[str, str]]:
+def bundle_columns_from(columns: list[EncodedColumn]) -> list[dict[str, str]]:
+    """Encoder columns as serving.Column fields (the vendor rate is read by its own name)."""
     return [
         {
             "name": c.name,
@@ -71,8 +76,12 @@ def bundle_columns(data: LandmarkData) -> list[dict[str, str]]:
             "kind": c.kind,
             "level": c.level,
         }
-        for c in data.encoder.columns
+        for c in columns
     ]
+
+
+def bundle_columns(data: LandmarkData) -> list[dict[str, str]]:
+    return bundle_columns_from(data.encoder.columns)
 
 
 def bundle_p_paid(model: LandmarkModel, frame: pd.DataFrame) -> FloatArray:
@@ -220,7 +229,7 @@ def build(events: pd.DataFrame) -> Bundle:
     categories = thresholds["item_category"].astype(str).tolist()
     p75 = dict(zip(categories, thresholds["p75_days"].to_numpy(dtype=float).tolist(), strict=True))
     p90 = dict(zip(categories, thresholds["p90_days"].to_numpy(dtype=float).tolist(), strict=True))
-    return Bundle(
+    bundle = Bundle(
         trained_until=str(SPLIT_CUTOFF.date()),
         slow_prior=SLOW_PRIOR,
         gr_lag_prior=gr_prior,
@@ -229,6 +238,11 @@ def build(events: pd.DataFrame) -> Bundle:
         vendors=vendors,
         models=models,
     )
+    for landmark in ft.LANDMARKS:  # requests must encode as training did
+        raw = with_raw_features(train_out, train_events, landmark, gr_prior, labels)
+        check_parity(bundle, raw, landmark)
+        log.info("%s train/serve parity checked", landmark)
+    return bundle
 
 
 def main() -> None:
