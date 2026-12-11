@@ -1,0 +1,49 @@
+"""API contract (PLAN Verification): 200 with P(late) in [0, 1] and median >= 0; bad input 422."""
+
+from collections.abc import Iterator
+
+import pytest
+from api.main import app, load_bundle
+from fastapi.testclient import TestClient
+
+from tests.serving_fake import fake_bundle, request
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    app.dependency_overrides[load_bundle] = fake_bundle
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+def test_health(client: TestClient) -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["landmarks"] == {"L0": "cox", "L1": "lognormal", "L2": "weibull"}
+
+
+def test_predict_contract(client: TestClient) -> None:
+    response = client.post("/predict", json=request(vendor="V1", days_open_today=200.0))
+    assert response.status_code == 200
+    body = response.json()
+    assert 0.0 <= body["p_slow"] <= 1.0
+    assert body["median_days"] is None or body["median_days"] >= 0.0
+    assert isinstance(body["alarm"], bool)
+    assert body["reasons"][0]["feature"] == "vendor_slow_rate"
+    assert body["rule_hits"][0].startswith("d:")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        request(landmark="L9"),
+        request(item_category="Consignment"),
+        request(landmark="L2"),  # IR weekday missing
+        {"landmark": "L0"},
+    ],
+)
+def test_bad_requests_get_422(client: TestClient, body: dict[str, object]) -> None:
+    assert client.post("/predict", json=body).status_code == 422
