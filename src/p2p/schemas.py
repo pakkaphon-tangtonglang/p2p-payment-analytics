@@ -15,7 +15,7 @@ ITEM_CATEGORIES = (
 
 ITEM_TYPES = ("Standard", "Consignment", "Service", "Third-party", "Subcontracting", "Limit")
 
-# Published counts for the full BPI Challenge 2019 log (PLAN.md, 4TU dataset page).
+# Published counts for the full BPI Challenge 2019 log (4TU dataset page).
 RAW_CASE_COUNT = 251_734
 RAW_EVENT_COUNT = 1_595_923
 

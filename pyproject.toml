@@ -1,4 +1,4 @@
-# Layer 2 guardrails (PLAN.md "Working mode"). Every rule here exists to make
+# Layer 2 guardrails. Every rule here exists to make
 # bad code fail `make check` instead of relying on someone remembering a rule.
 
 # --- 1. Packaging: makes `import p2p` work everywhere (pip install -e .) ---
@@ -74,7 +74,7 @@ reportMissingTypeStubs = "warning"
 # An ignore comment that no longer hides an error is a stale excuse: fail on it.
 reportUnnecessaryTypeIgnoreComment = "error"
 
-# --- 4. import-linter: one-way layers (PLAN.md Layer 1) ---
+# --- 4. import-linter: one-way layers ---
 [tool.importlinter]
 root_packages = ["p2p", "api"]
 include_external_packages = true # needed to forbid third-party libraries below
