@@ -26,6 +26,13 @@ def test_cox_probabilities_follow_the_baseline_and_vendor_prior() -> None:
     assert result.alarm is False  # L0 threshold 1.0: never
 
 
+def test_unknown_vendor_is_flagged() -> None:
+    assert predict(state(), fake_bundle()).notes == [
+        "vendor has no history before 2018-10-11: the average vendor was used"
+    ]
+    assert predict(state(vendor="V1"), fake_bundle()).notes == []
+
+
 def test_reason_sign_for_a_slow_vendor_under_cox() -> None:
     result = predict(state(vendor="V1"), fake_bundle())
     assert [(r.feature, r.effect) for r in result.reasons] == [("vendor_slow_rate", "later")]
@@ -91,6 +98,21 @@ def test_worklist_rules(changes: dict[str, object], expected: list[str]) -> None
         {"days_create_to_landmark": 3.0},  # L0 is the Create
         {"item_category": "2-way match"},  # 3-way only (C2)
         {"value_eur": -1.0},
+        {"value_eur": float("nan")},  # crashed the API with a 500
+        {"value_eur": float("inf")},  # answered "paid in 1 day"
+        {"days_open_today": float("nan")},
+        {"days_create_to_gr": 3.0},  # L0: no goods receipt yet at the Create
+        # L1 is the first GR, so the GR day is the landmark day
+        {"landmark": "L1", "days_create_to_landmark": 5.0, "days_create_to_gr": 40.0},
+        # L2 is the first IR: a GR after it had not happened by the landmark
+        {
+            "landmark": "L2",
+            "ir_weekday": 2,
+            "days_create_to_landmark": 20.0,
+            "days_create_to_gr": 50.0,
+        },
+        {"days_create_to_gr_typo": 3.0},  # a misspelt field must not be dropped silently
+        {"vendor": "v" * 1000},
     ],
 )
 def test_invalid_requests_are_refused(changes: dict[str, object]) -> None:

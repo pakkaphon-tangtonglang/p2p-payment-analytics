@@ -55,7 +55,7 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
   paid, so the models answer "P(paid within 30/60/90 days)" and do not report medians past day 90.
 - **Checks, not prose.** Ruff, pyright strict, import-linter layer contracts, sqlfluff and
   pytest (golden fixtures, leakage and API contract tests) run in `check.ps1` / `make check` and
-  in CI.
+  in the GitHub Actions workflow (`.github/workflows/check.yml`).
 
 ## Run it
 
@@ -90,10 +90,15 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 }'
 ```
 
-The answer holds P(paid within 30/60/90 days of goods receipt), the median and 80% interval
-(null past day 90), P(slow), the alarm, the three features that push the prediction most
-(coefficient × distance from the train mean, the exact SHAP value of a linear predictor) and
-any worklist rule the "today" fields trigger. The bundle is plain JSON (coefficients,
+The answer holds P(paid within 30/60/90 days of goods receipt), the median and an interval
+meant to hold 80% of payments (null past day 90; on the test it held 75–83%,
+[reports/intervals.md](reports/intervals.md)), P(slow), the alarm, the three features that
+push the prediction most (coefficient × distance from the train mean, the exact SHAP value of
+a linear predictor), any worklist rule the "today" fields trigger, and notes on what the
+answer could not use (a vendor with no history gets the average vendor). Unknown fields,
+NaN / infinity and facts that contradict the landmark get a 422. The models were trained on
+2018 data: a demonstration, not a production service; retrain before real use
+([reports/drift.md](reports/drift.md)). The bundle is plain JSON (coefficients,
 baselines, vendor history), so serving needs numpy, not a survival library;
 `serving_build` refuses to write it unless it reproduces the fitted models on every train row.
 

@@ -47,3 +47,16 @@ def test_predict_contract(client: TestClient) -> None:
 )
 def test_bad_requests_get_422(client: TestClient, body: dict[str, object]) -> None:
     assert client.post("/predict", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("token", ["NaN", "Infinity", "-Infinity"])
+def test_non_finite_numbers_get_422_not_500(client: TestClient, token: str) -> None:
+    body = '{"landmark": "L0", "value_eur": ' + token + "}"
+    response = client.post("/predict", content=body, headers={"content-type": "application/json"})
+    assert response.status_code == 422
+
+
+def test_422_does_not_echo_the_input(client: TestClient) -> None:
+    response = client.post("/predict", json=request(vendor="v" * 5000))
+    assert response.status_code == 422
+    assert "v" * 5000 not in response.text

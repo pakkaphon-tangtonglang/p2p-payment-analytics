@@ -14,12 +14,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from p2p.ml.serving import Bundle, PoState, Prediction, predict
 
-DEFAULT_BUNDLE = Path("models/serving_bundle.json")
+# found from this file, so the server works whatever folder it is started from
+DEFAULT_BUNDLE = Path(__file__).resolve().parent.parent / "models" / "serving_bundle.json"
 
 
 @lru_cache(maxsize=1)
@@ -30,7 +33,23 @@ def load_bundle() -> Bundle:
 
 BundleDep = Annotated[Bundle, Depends(load_bundle)]
 
+
+class LoadBundleAtStart:
+    """Lifespan: a missing or broken bundle stops the server start, not the first request."""
+
+    async def __aenter__(self) -> None:
+        load_bundle()
+
+    async def __aexit__(self, *_: object) -> None:
+        return None
+
+
+def lifespan(_: FastAPI) -> LoadBundleAtStart:
+    return LoadBundleAtStart()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="P2P payment-time API",
     version="1.0.0",
     description=(
@@ -38,6 +57,17 @@ app = FastAPI(
         "likely to be slower than usual? Trained on items created before 2018-10-11."
     ),
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 without the rejected input: NaN cannot be written as JSON (it gave a 500), and a
+    long field would be sent back whole."""
+    detail = [
+        {"loc": list(error["loc"]), "msg": error["msg"], "type": error["type"]}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 class Health(BaseModel):

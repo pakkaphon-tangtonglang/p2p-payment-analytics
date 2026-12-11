@@ -17,7 +17,7 @@ from typing import Literal, Self
 
 import numpy as np
 import numpy.typing as npt
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.special import ndtr
 
 FloatArray = npt.NDArray[np.float64]
@@ -34,6 +34,7 @@ HORIZONS = (30, 60, 90)
 N_REASONS = 3
 RULE_DAYS = 7.0  # D1: rules a and b
 MISSING_SPEND_AREA = "(missing)"
+MAX_TEXT = 200  # longest accepted text field
 
 
 class Column(BaseModel):
@@ -91,7 +92,10 @@ class Bundle(BaseModel):
 
 class PoState(BaseModel):
     """A 3-way PO item at its landmark (L0 Create, L1 first GR, L2 first IR), plus optional
-    facts about today for the worklist rules."""
+    facts about today for the worklist rules. Unknown fields, NaN / infinity and facts that
+    contradict the landmark are refused (422), never silently dropped or used."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, str_max_length=MAX_TEXT)
 
     landmark: Landmark
     item_category: ThreeWay
@@ -132,6 +136,16 @@ class PoState(BaseModel):
         if self.landmark == "L2" and self.ir_weekday is None:
             msg = "L2 is the first invoice receipt: ir_weekday is required"
             raise ValueError(msg)
+        gr = self.days_create_to_gr
+        if self.landmark == "L0" and gr is not None:
+            msg = "L0 is the Create: there is no goods receipt yet (days_create_to_gr = null)"
+            raise ValueError(msg)
+        if self.landmark == "L1" and gr is not None and gr != self.days_create_to_landmark:
+            msg = "L1 is the first goods receipt: days_create_to_gr = days_create_to_landmark"
+            raise ValueError(msg)
+        if self.landmark == "L2" and gr is not None and gr > self.days_create_to_landmark:
+            msg = "L2: a goods receipt after the invoice had not happened yet: send null"
+            raise ValueError(msg)
         return self
 
 
@@ -155,6 +169,7 @@ class Prediction(BaseModel):
     alarm: bool
     reasons: list[Reason]
     rule_hits: list[str]
+    notes: list[str]  # what the answer could not use, e.g. a vendor with no history
 
 
 def raw_features(state: PoState, bundle: Bundle) -> dict[str, float | str]:
@@ -258,6 +273,12 @@ def rule_hits(state: PoState, bundle: Bundle) -> list[str]:
     return hits
 
 
+def notes(state: PoState, bundle: Bundle) -> list[str]:
+    if state.vendor in bundle.vendors:
+        return []
+    return [f"vendor has no history before {bundle.trained_until}: the average vendor was used"]
+
+
 def predict(state: PoState, bundle: Bundle) -> Prediction:
     model = bundle.models[state.landmark]
     x = encode_state(model, raw_features(state, bundle))
@@ -283,4 +304,5 @@ def predict(state: PoState, bundle: Bundle) -> Prediction:
         alarm=p_slow > model.alarm_threshold,
         reasons=reasons(model, x),
         rule_hits=rule_hits(state, bundle),
+        notes=notes(state, bundle),
     )
