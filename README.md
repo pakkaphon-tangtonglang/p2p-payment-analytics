@@ -116,16 +116,18 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 }'
 ```
 
-The answer holds P(paid within 30/60/90 days of goods receipt), the median, an interval meant
+The answer leads with `history`: P(paid within 30/60/90 days) and the median from the
+vendor's own past items at that landmark (its category's when the vendor has fewer than 30),
+the predictor that did best ([reports/vendor_baseline_folds.md](reports/vendor_baseline_folds.md)).
+After it come the selected model's P(paid within 30/60/90 days of goods receipt), the median, an interval meant
 to hold 80% of payments (null past day 90), P(slow), the alarm, the three features that push
 the prediction most (coefficient × distance from the train mean, the exact SHAP value of a
 linear predictor), any worklist rule the "today" fields trigger, and notes on what the answer
 could not use (a vendor with no history gets the average vendor). The interval's levels were
 calibrated for a model fit before 2018-07-27 and reused for the served fit before T, so the
 75–83% test coverage in [reports/intervals.md](reports/intervals.md) belongs to that earlier
-fit, not exactly to this one. The served models are the ones selected before the test; the
-vendor's own history does about as well ([reports/vendor_baseline.md](reports/vendor_baseline.md)),
-and alarms are not recommended yet ([reports/terms_alarms.md](reports/terms_alarms.md)). Unknown fields,
+fit, not exactly to this one. The models are the ones selected before the test (kept for the
+reasons and the interval), and alarms are not recommended yet ([reports/terms_alarms.md](reports/terms_alarms.md)). Unknown fields,
 NaN / infinity and facts that contradict the landmark get a 422. The models were trained on
 2018 data: a demonstration, not a production service; retrain before real use
 ([reports/drift.md](reports/drift.md)). The bundle is plain JSON (coefficients,

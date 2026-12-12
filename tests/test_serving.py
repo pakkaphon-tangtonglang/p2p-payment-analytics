@@ -28,9 +28,38 @@ def test_cox_probabilities_follow_the_baseline_and_vendor_prior() -> None:
 
 def test_unknown_vendor_is_flagged() -> None:
     assert predict(state(), fake_bundle()).notes == [
-        "vendor has no history before 2018-10-11: the average vendor was used"
+        "vendor has no history before 2018-10-11: the average vendor was used",
+        "vendor has too few items at this landmark: history is its category's",
     ]
     assert predict(state(vendor="V1"), fake_bundle()).notes == []
+
+
+def test_history_is_the_vendor_curve_when_there_is_one() -> None:
+    known = predict(state(vendor="V1"), fake_bundle()).history
+    assert (known.source, known.n_items) == ("vendor", 40)
+    assert [known.p_paid_30, known.p_paid_60, known.p_paid_90] == [0.05, 0.1, 0.3]
+    assert known.median_days is None  # past day 90 (B10)
+    other = predict(state(), fake_bundle()).history
+    assert (other.source, other.p_paid_60, other.median_days) == ("category", 0.5, 60.0)
+    # V1 has its own curve at L0 only: at L1 it gets the category's
+    at_gr = state(vendor="V1", landmark="L1", days_create_to_landmark=5.0, days_create_to_gr=5.0)
+    assert predict(at_gr, fake_bundle()).history.source == "category"
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"category_curves": {BEFORE_GR: {"p_paid": [0.1, 0.2, 0.3], "n_items": 5}}},
+        {"vendor_curves": {"V": {"p_paid": [0.5, 0.4, 0.6], "n_items": 50}}},
+        {"vendor_curves": {"V": {"p_paid": [0.1, 0.2], "n_items": 50}}},
+        {"vendor_curves": {"V": {"p_paid": [0.1, 0.2, 1.2], "n_items": 50}}},
+    ],
+    ids=["one category missing", "falls with time", "two horizons", "above one"],
+)
+def test_bundle_with_a_broken_history_curve_is_refused(broken: dict[str, object]) -> None:
+    l0 = fake_bundle().models["L0"].model_dump() | broken
+    with pytest.raises(ValidationError):
+        LandmarkModel.model_validate(l0)
 
 
 def test_reason_sign_for_a_slow_vendor_under_cox() -> None:
@@ -141,4 +170,7 @@ def test_saved_bundle_answers_every_landmark() -> None:
         assert all(0.0 <= p <= 1.0 for p in [*probabilities, result.p_slow])
         assert probabilities == sorted(probabilities)
         assert result.median_days is None or 0.0 <= result.median_days <= 90.0
+        history = [result.history.p_paid_30, result.history.p_paid_60, result.history.p_paid_90]
+        assert history == sorted(history)
+        assert result.history.source == "vendor" or result.history.n_items >= 30
     assert bundle.p75_days[BEFORE_GR] < bundle.p90_days[BEFORE_GR]

@@ -3,6 +3,8 @@
 L0 Cox: eta = -2 (vendor_slow_rate), cumulative hazard 0.01 per day in both categories.
 L1 log-normal: eta = log 40 + 0.5 gr_lag_vs_vendor + 0.2 after-GR, sigma = 1.
 L2 Weibull: eta = log 30 + 0.3 [IR on a Thursday], rho = 2.
+History (E6): at every landmark both categories share CATEGORY_CURVE; at L0 vendor V1 has
+its own V1_CURVE.
 """
 
 import math
@@ -11,6 +13,9 @@ from p2p.ml.serving import AFTER_GR, BASELINE_DAYS, BEFORE_GR, Bundle
 
 VENDOR_LAG_DAYS = 10.0
 GR_PRIOR_DAYS = 5.0
+CATEGORY_CURVE = {"p_paid": [0.2, 0.5, 0.7], "median_days": 60.0, "n_items": 1000}
+V1_CURVE = {"p_paid": [0.05, 0.1, 0.3], "median_days": None, "n_items": 40}
+CATEGORIES = {BEFORE_GR: CATEGORY_CURVE, AFTER_GR: CATEGORY_CURVE}
 
 
 def fake_bundle() -> Bundle:
@@ -38,6 +43,8 @@ def fake_bundle() -> Bundle:
                     "alarm_threshold": 1.0,
                     "interval_lo": 0.1,
                     "interval_hi": 0.9,
+                    "vendor_curves": {"V1": V1_CURVE},
+                    "category_curves": CATEGORIES,
                 },
                 "L1": {
                     "landmark": "L1",
@@ -53,6 +60,7 @@ def fake_bundle() -> Bundle:
                     "alarm_threshold": 0.5,
                     "interval_lo": 0.1,
                     "interval_hi": None,
+                    "category_curves": CATEGORIES,
                 },
                 "L2": {
                     "landmark": "L2",
@@ -72,6 +80,7 @@ def fake_bundle() -> Bundle:
                     "alarm_threshold": 0.9,
                     "interval_lo": 0.1,
                     "interval_hi": 0.9,
+                    "category_curves": CATEGORIES,
                 },
             },
         }

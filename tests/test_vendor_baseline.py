@@ -32,3 +32,36 @@ def test_unknown_category_and_vendor_is_refused() -> None:
     evaluate = pd.DataFrame({"vendor": ["new"], "item_category": ["consignment"]})
     with pytest.raises(ValueError, match="neither"):
         vendor_km_predict(_train(), evaluate, min_items=4)
+
+
+def test_serving_history_matches_the_report_baseline() -> None:
+    from p2p.ml.serving import AFTER_GR, BEFORE_GR, LandmarkModel, PoState, history
+    from p2p.ml.serving_build import serving_curve
+    from p2p.ml.vendor_baseline import history_curves
+    from tests.serving_fake import fake_bundle, request
+
+    train = pd.concat(
+        [_train(), _train().assign(item_category=AFTER_GR, t=lambda f: f["t"] + 1.0)],
+        ignore_index=True,
+    ).replace({CAT: BEFORE_GR})
+    vendors, categories = history_curves(train, min_items=4)
+    model = LandmarkModel.model_validate(
+        fake_bundle().models["L0"].model_dump()
+        | {
+            "vendor_curves": {v: serving_curve(c) for v, c in vendors.items()},
+            "category_curves": {k: serving_curve(c) for k, c in categories.items()},
+        }
+    )
+    evaluate = pd.DataFrame(
+        {"vendor": ["fast", "slow", "rare", "new"], "item_category": [BEFORE_GR, AFTER_GR] * 2}
+    )
+    offline = vendor_km_predict(train, evaluate, min_items=4)
+    for i, (vendor, category) in enumerate(
+        zip(evaluate["vendor"], evaluate["item_category"], strict=True)
+    ):
+        served = history(
+            PoState.model_validate(request(vendor=vendor, item_category=category)), model
+        )
+        assert [served.p_paid_30, served.p_paid_60, served.p_paid_90] == offline.p_paid[i].tolist()
+        expected = offline.median[i]
+        assert served.median_days == (expected if expected <= 90.0 else None)

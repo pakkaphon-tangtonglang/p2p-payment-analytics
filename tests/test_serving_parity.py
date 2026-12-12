@@ -8,7 +8,7 @@ from p2p.ml.landmark_models import fit_encoder
 from p2p.ml.serving import BASELINE_DAYS, BEFORE_GR, Bundle, LandmarkModel
 from p2p.ml.serving_build import bundle_columns_from
 from p2p.ml.serving_parity import check_parity, parity_mismatches
-from tests.serving_fake import fake_bundle
+from tests.serving_fake import CATEGORIES, fake_bundle
 
 N = 400
 
@@ -57,6 +57,7 @@ def bundle_for(raw: pd.DataFrame, break_level: bool = False) -> Bundle:
             "alarm_threshold": 1.0,
             "interval_lo": 0.1,
             "interval_hi": 0.9,
+            "category_curves": CATEGORIES,
         }
     )
     return fake_bundle().model_copy(update={"models": {"L0": model}})

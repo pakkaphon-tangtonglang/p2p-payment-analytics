@@ -10,6 +10,10 @@ or interval bound only when it falls within 90 days. P(slow) = P(still unpaid on
 category's P75 day), the alarm's probability (alarms.py); the alarm uses the threshold tuned
 on fold 2 (E3). Reasons = coefficient x (value - train mean): exact SHAP values of the
 linear predictor when features are treated as independent.
+
+`history` comes first (E6): the vendor's own Kaplan-Meier curve on the train set (vendors with
+enough items; others their category's curve), which beats the selected models on the
+selection folds (reports/vendor_baseline_folds.md). The model block stays for its reasons.
 """
 
 import math
@@ -47,6 +51,24 @@ class Column(BaseModel):
     level: str = ""
 
 
+class HistoryCurve(BaseModel):
+    """A Kaplan-Meier curve read at HORIZONS (vendor_baseline.history_curves)."""
+
+    p_paid: list[float]  # P(paid within 30 / 60 / 90 days of the landmark)
+    median_days: float | None  # None: after day 90 or never reached (B10)
+    n_items: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _valid(self) -> Self:
+        if len(self.p_paid) != len(HORIZONS) or not all(0.0 <= p <= 1.0 for p in self.p_paid):
+            msg = f"a history curve needs {len(HORIZONS)} probabilities in [0, 1]"
+            raise ValueError(msg)
+        if any(b < a for a, b in zip(self.p_paid, self.p_paid[1:], strict=False)):
+            msg = "a history curve must not fall with time"
+            raise ValueError(msg)
+        return self
+
+
 class LandmarkModel(BaseModel):
     landmark: Landmark
     family: Family
@@ -59,6 +81,8 @@ class LandmarkModel(BaseModel):
     alarm_threshold: float
     interval_lo: float  # conformal CDF levels of the 80% interval (intervals.py)
     interval_hi: float | None  # None: the interval stays open above
+    vendor_curves: dict[str, HistoryCurve] = Field(default_factory=dict)
+    category_curves: dict[str, HistoryCurve]
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -68,6 +92,9 @@ class LandmarkModel(BaseModel):
             raise ValueError(msg)
         if self.family == "cox" and set(self.baseline_cumhaz) != {BEFORE_GR, AFTER_GR}:
             msg = f"{self.landmark}: Cox needs one baseline per 3-way category"
+            raise ValueError(msg)
+        if set(self.category_curves) != {BEFORE_GR, AFTER_GR}:
+            msg = f"{self.landmark}: history needs one curve per 3-way category"
             raise ValueError(msg)
         if any(len(curve) != BASELINE_DAYS for curve in self.baseline_cumhaz.values()):
             msg = f"{self.landmark}: a baseline is not on days 0..{BASELINE_DAYS - 1}"
@@ -155,8 +182,18 @@ class Reason(BaseModel):
     effect: Literal["sooner", "later"]
 
 
+class History(BaseModel):
+    source: Literal["vendor", "category"]
+    n_items: int
+    p_paid_30: float
+    p_paid_60: float
+    p_paid_90: float
+    median_days: float | None  # None: after day 90 (B10)
+
+
 class Prediction(BaseModel):
     landmark: Landmark
+    history: History  # the first answer (E6)
     model: Family
     p_paid_30: float
     p_paid_60: float
@@ -279,6 +316,28 @@ def notes(state: PoState, bundle: Bundle) -> list[str]:
     return [f"vendor has no history before {bundle.trained_until}: the average vendor was used"]
 
 
+def history(state: PoState, model: LandmarkModel) -> History:
+    curve = model.vendor_curves.get(state.vendor)
+    source: Literal["vendor", "category"] = "vendor"
+    if curve is None:
+        curve, source = model.category_curves[state.item_category], "category"
+    p30, p60, p90 = curve.p_paid
+    return History(
+        source=source,
+        n_items=curve.n_items,
+        p_paid_30=p30,
+        p_paid_60=p60,
+        p_paid_90=p90,
+        median_days=curve.median_days,
+    )
+
+
+def history_notes(answer: History) -> list[str]:
+    if answer.source == "vendor":
+        return []
+    return ["vendor has too few items at this landmark: history is its category's"]
+
+
 def predict(state: PoState, bundle: Bundle) -> Prediction:
     model = bundle.models[state.landmark]
     x = encode_state(model, raw_features(state, bundle))
@@ -290,8 +349,10 @@ def predict(state: PoState, bundle: Bundle) -> Prediction:
     horizon = slow_day - state.days_create_to_landmark
     p_slow = float(survival(model, eta, category, np.array([horizon]))[0]) if horizon > 0 else 1.0
     p_paid = {h: float(cdf[h]) for h in HORIZONS}
+    answer = history(state, model)
     return Prediction(
         landmark=state.landmark,
+        history=answer,
         model=model.family,
         p_paid_30=p_paid[30],
         p_paid_60=p_paid[60],
@@ -304,5 +365,5 @@ def predict(state: PoState, bundle: Bundle) -> Prediction:
         alarm=p_slow > model.alarm_threshold,
         reasons=reasons(model, x),
         rule_hits=rule_hits(state, bundle),
-        notes=notes(state, bundle),
+        notes=notes(state, bundle) + history_notes(answer),
     )

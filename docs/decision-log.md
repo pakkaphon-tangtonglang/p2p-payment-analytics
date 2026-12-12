@@ -84,3 +84,7 @@ decided after the results, and says so. Each line: what was chosen, and why.
   slow item as fixable only when its vendor is not usually slow (smoothed slow rate known before
   the order >= 0.5; sensitivity 0.3 / 0.7), with a policy that skips those vendors. Decided
   after seeing results, so reported next to the original, not instead of it.
+- **E6** (2026-12-12) The API answers first with the vendor's own payment history (Kaplan-Meier of
+  vendors with at least 30 train items at the landmark, else the category's), because on the
+  selection folds the selection rule would have picked it at every landmark. The selected
+  models stay in the answer for reasons, P(slow) and the interval. Decided after the test.

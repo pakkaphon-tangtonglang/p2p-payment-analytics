@@ -43,6 +43,7 @@ from p2p.ml.serving import (
 )
 from p2p.ml.serving_parity import check_parity
 from p2p.ml.signal_check import (
+    MAE_HORIZON,
     SLOW_PRIOR,
     THREE_WAY,
     VENDOR_SMOOTHING,
@@ -53,6 +54,7 @@ from p2p.ml.signal_check import (
 )
 from p2p.ml.survival_adapters import aft_best, cox_stratified
 from p2p.ml.thresholds import learn_thresholds
+from p2p.ml.vendor_baseline import HistoryCurve, history_curves
 from p2p.transform.cases import SPLIT_CUTOFF
 from p2p.transform.run import EVENTS_PARQUET
 
@@ -184,6 +186,23 @@ def vendor_history(
     return history, gr_prior
 
 
+def serving_curve(curve: HistoryCurve) -> dict[str, object]:
+    """The bundle's form: a median past day 90 (or never reached) is None (B10)."""
+    median = curve.median if curve.median <= MAE_HORIZON else None
+    return {"p_paid": list(curve.p_paid), "median_days": median, "n_items": curve.n_items}
+
+
+def history_extras(data: LandmarkData, events: pd.DataFrame) -> dict[str, object]:
+    """Vendor and category Kaplan-Meier curves of the landmark's train rows (E6)."""
+    vendors = events[["case_id", "vendor"]].drop_duplicates("case_id")
+    train = data.train.merge(vendors, on="case_id", how="left", validate="one_to_one")
+    by_vendor, by_category = history_curves(train)
+    return {
+        "vendor_curves": {v: serving_curve(c) for v, c in by_vendor.items()},
+        "category_curves": {k: serving_curve(c) for k, c in by_category.items()},
+    }
+
+
 def report_extras(landmark: str, model: str) -> dict[str, object]:
     tuned = pd.read_parquet(REPORTS / "alarms_thresholds.parquet")
     threshold = tuned.loc[(tuned["landmark"] == landmark) & (tuned["model"] == model)]
@@ -217,7 +236,7 @@ def build(events: pd.DataFrame) -> Bundle:
             train_events, train_out, train_events, train_out, labels, landmark
         )
         model = selected[landmark]
-        extras = report_extras(landmark, model)
+        extras = report_extras(landmark, model) | history_extras(data, train_events)
         if model == "cox":
             models[landmark] = cox_model(data, extras)
         elif model == "aft":
