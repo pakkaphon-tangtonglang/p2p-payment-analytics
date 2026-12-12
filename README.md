@@ -20,8 +20,8 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
   "ใบไหนจะทันรอบนี้" ได้ AUC 0.93 เทียบกับ 0.81 ของตารางที่ดูแค่สถานะเอกสาร แต่ผลรายสัปดาห์
   แกว่งมาก และพลาดช่วงปีใหม่
 - **ประวัติของ vendor ทายเวลาจ่ายได้ดีพอๆ กับโมเดล survival:** แค่ดูว่า vendor เจ้านี้เคยได้เงิน
-  เร็วแค่ไหน ได้ C 0.83 เทียบกับโมเดล 0.80 (ตอนสร้าง PO) และพลาดน้อยกว่า โมเดลชนะเล็กน้อยแค่
-  ตอนรับของ ช่วง 80% ของวันจ่ายแบบอัปเดตทุกสัปดาห์กว้างราว 7 สัปดาห์
+  เร็วแค่ไหน ได้ C 0.83 เทียบกับโมเดล 0.80 (ตอนสร้าง PO) และพลาดน้อยกว่า ถ้าตอนเลือกโมเดล
+  มี baseline นี้ด้วย กฎการเลือกจะเลือกประวัติ vendor ทุกจุด ช่วง 80% ของวันจ่ายแบบอัปเดตทุกสัปดาห์กว้างราว 7 สัปดาห์
 - **การเตือน (alarm) ยังไม่คุ้ม:** กฎที่ใช้อยู่เตือน 4 ใบ ช้าจริงราว 1 ใบ ส่วน alarm จากโมเดล
   ดูเหมือนประหยัดเวลา แต่ 79% ไปตกที่ vendor ที่ช้าเป็นปกติ ถ้านับเฉพาะใบที่ช้าผิดปกติจริง
   แทบทุกแบบขาดทุน สิ่งที่ควรทำก่อนคือตรวจสัญญาของ vendor กลุ่มนี้
@@ -38,7 +38,7 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 | Process analysis: variants, DFGs, throughput, deviations, rework, impact | `src/p2p/analysis` | [reports/da.md](reports/da.md) |
 | Survival models at three landmarks (order, goods receipt, invoice) | `src/p2p/ml/landmark_models.py` | [reports/models.md](reports/models.md) |
 | Cost-based alarms vs worklist rules | `src/p2p/ml/alarms.py`, `policy_extras.py` | [reports/alarms.md](reports/alarms.md), [reports/policy_extras.md](reports/policy_extras.md) |
-| Models vs the vendor's own history | `vendor_baseline.py` | [reports/vendor_baseline.md](reports/vendor_baseline.md) |
+| Models vs the vendor's own history | `vendor_baseline.py` | [reports/vendor_baseline.md](reports/vendor_baseline.md), [reports/vendor_baseline_folds.md](reports/vendor_baseline_folds.md) |
 | Alarms when slowness is the vendor's contract terms | `terms_alarms.py` | [reports/terms_alarms.md](reports/terms_alarms.md) |
 | Conformal 80% intervals, drift / retraining | `intervals.py`, `drift.py` | [reports/intervals.md](reports/intervals.md), [reports/drift.md](reports/drift.md) |
 | Weekly 80% intervals (quantile GBM + CQR), 5-week backtest | `dynamic_intervals*.py` | [reports/dynamic_intervals_backtest.md](reports/dynamic_intervals_backtest.md) |
@@ -61,6 +61,8 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 - **What was found wrong later, and kept in.** An independent review showed that the main
   test's baseline (Kaplan-Meier per category, C 0.51) was too weak: the vendor's own history
   matches or beats the selected models ([reports/vendor_baseline.md](reports/vendor_baseline.md)),
+  and on the selection folds the selection rule would have picked it at every landmark
+  ([reports/vendor_baseline_folds.md](reports/vendor_baseline_folds.md)),
   and the alarm savings come from vendors that are slow on almost every item
   ([reports/terms_alarms.md](reports/terms_alarms.md)). Both are reported as found; the served
   models were not swapped after seeing the test.

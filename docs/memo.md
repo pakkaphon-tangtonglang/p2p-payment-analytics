@@ -31,12 +31,14 @@ the head of accounts payable. Every number links to a report in `reports/`.*
   the 13 weeks, the median week has 58% of listed items paid and finds 24% of the paid ones
   (best week 64% and 71%). It failed in the year-end weeks, when the run moved: the real run
   calendar, which AP knows in advance, should be an input. *(reports/payment_runs.md)*
-- **Payment time: the vendor's own history does as well as the models.** Looking up how fast
-  this vendor's past items were paid orders items better than the selected survival models at
-  order creation and at invoice (concordance 0.83 against 0.80, and 0.82 against 0.79) and
-  misses by fewer days at every stage (9 to 12 against 14 to 15 days). The models add a little
-  ordering power only at goods receipt. Neither can promise a date: an honest 80% range, updated
-  weekly, is about seven weeks wide. *(reports/vendor_baseline.md,
+- **Payment time: the vendor's own history does at least as well as the models.** Looking up
+  how fast this vendor's past items were paid orders items better than the selected survival
+  models at order creation and at invoice (concordance 0.83 against 0.80, and 0.82 against 0.79)
+  and misses by fewer days at every stage (9 to 12 against 14 to 15 days). On the selection
+  periods the models never beat it (worse error everywhere, worse or tied ordering), so the
+  selection rule would have picked the vendor's history had it been a candidate. Neither can
+  promise a date: an honest 80% range, updated weekly, is about seven weeks wide.
+  *(reports/vendor_baseline.md, reports/vendor_baseline_folds.md,
   reports/dynamic_intervals_backtest.md)*
 - **Alarms do not pay once contract terms are taken into account.** The existing worklist rules
   cost more staff time than they save (about 1 in 4 flagged items ends up slow). Model alarms
