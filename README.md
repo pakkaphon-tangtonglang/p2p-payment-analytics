@@ -11,22 +11,24 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 เงินจ่ายช้าเพราะอะไร และควรตามใบไหนก่อน
 
 **สิ่งที่พบ**
-- **ใช้เวลาตั้งแต่สั่งซื้อจนจ่ายเงินครั้งแรกประมาณ 12 สัปดาห์:** ค่ามัธยฐาน 84 วัน ประมาณ 24%
-  ของรายการ "ช้ากว่าปกติ" ส่วนการจับคู่เอกสาร (3-way match) ถูกต้อง 99.5% ปัญหาจึงอยู่ที่เวลา
-  ไม่ใช่การควบคุม
-- **ความช้ากระจุกตัว:** vendor แค่ 5 เจ้าคิดเป็น 51% ของรายการช้า และ 4 ใน 5 อยู่ในหมวด
-  Packaging เวลาของ Packaging เสียไปที่ขั้น "ได้ใบแจ้งหนี้ → จ่ายเงิน" ถึง 76 วัน
-  (Sales ใช้ 27 วัน) แปลว่าความช้าอยู่ในบริษัทเอง ไม่ได้อยู่ที่ vendor
-- **บริษัทจ่ายเงินเป็นรอบทุกวันพฤหัส:** โมเดลที่ทายทุกวันพุธว่า "ใบไหนจะทันรอบนี้"
-  ได้ AUC 0.93 เทียบกับ 0.81 ของตารางที่ดูแค่สถานะเอกสาร
-- **โมเดล survival** เรียงลำดับว่ารายการไหนจะได้จ่ายก่อนได้ดี (C ≈ 0.78–0.80 เทียบกับ 0.51
-  ของค่าเฉลี่ยรายหมวด) แต่ถ้าจะบอกเป็นวันจ่าย ช่วง 80% กว้างราว 6 สัปดาห์ จึงใช้บอก
-  วันจ่ายที่แน่นอนไม่ได้
-- **กฎเตือนที่ใช้อยู่ไม่คุ้ม:** ใน 4 รายการที่กฎเตือน มีแค่ประมาณ 1 รายการที่ช้าจริง
-  ส่วนการเตือนด้วยโมเดลช่วยประหยัดเวลาพนักงานได้ตั้งแต่ขั้นรับของเป็นต้นไป
+- **ใช้เวลาตั้งแต่สั่งซื้อจนจ่ายเงินครั้งแรกประมาณ 12 สัปดาห์:** ค่ามัธยฐาน 84 วัน ส่วนการจับคู่เอกสาร
+  (3-way match) ถูกต้อง 99.5% ปัญหาจึงอยู่ที่เวลา ไม่ใช่การควบคุม
+- **ความช้ามาจาก vendor ไม่กี่เจ้าที่ช้าแทบทุกครั้ง:** vendor 5 เจ้าคิดเป็น 51% ของรายการช้า
+  4 ใน 5 อยู่ในหมวด Packaging และบางเจ้าช้ากว่า 9 ใน 10 ใบ Packaging ใช้เวลา "ได้ใบแจ้งหนี้ →
+  จ่ายเงิน" 76 วัน (Sales 27 วัน) ลักษณะนี้ดูเป็นเงื่อนไขสัญญามากกว่ากระบวนการพัง
+- **บริษัทจ่ายเงินเป็นรอบรายสัปดาห์ (ส่วนใหญ่วันพฤหัส บางเดือนย้ายไปวันศุกร์):** โมเดลที่ทายทุกวันพุธว่า
+  "ใบไหนจะทันรอบนี้" ได้ AUC 0.93 เทียบกับ 0.81 ของตารางที่ดูแค่สถานะเอกสาร แต่ผลรายสัปดาห์
+  แกว่งมาก และพลาดช่วงปีใหม่
+- **ประวัติของ vendor ทายเวลาจ่ายได้ดีพอๆ กับโมเดล survival:** แค่ดูว่า vendor เจ้านี้เคยได้เงิน
+  เร็วแค่ไหน ได้ C 0.83 เทียบกับโมเดล 0.80 (ตอนสร้าง PO) และพลาดน้อยกว่า โมเดลชนะเล็กน้อยแค่
+  ตอนรับของ ช่วง 80% ของวันจ่ายแบบอัปเดตทุกสัปดาห์กว้างราว 7 สัปดาห์
+- **การเตือน (alarm) ยังไม่คุ้ม:** กฎที่ใช้อยู่เตือน 4 ใบ ช้าจริงราว 1 ใบ ส่วน alarm จากโมเดล
+  ดูเหมือนประหยัดเวลา แต่ 79% ไปตกที่ vendor ที่ช้าเป็นปกติ ถ้านับเฉพาะใบที่ช้าผิดปกติจริง
+  แทบทุกแบบขาดทุน สิ่งที่ควรทำก่อนคือตรวจสัญญาของ vendor กลุ่มนี้
 
-**ข้อจำกัด:** log ไม่มีวันครบกำหนดชำระ คำว่า "ช้า" จึงหมายถึงช้ากว่าปกติของหมวด ไม่ใช่
-เลยกำหนดตามสัญญา ส่วนต้นทุนต่างๆ เป็นสมมติฐานและมีตาราง sensitivity ประกอบ
+**ข้อจำกัด:** log ไม่มีวันครบกำหนดชำระ คำว่า "ช้า" จึงหมายถึงช้ากว่าปกติของหมวด (P75 ราว 1 ใน 4
+ช้าโดยนิยาม) ไม่ใช่เลยกำหนดตามสัญญา ต้นทุนต่างๆ เป็นสมมติฐานและมีตาราง sensitivity ประกอบ
+ผล alarm และช่วงวันจ่ายวัดบนช่วง validation ที่ใช้เลือกโมเดลด้วย ไม่ใช่ test ที่สะอาด
 
 ## What is in the repo
 
@@ -36,7 +38,10 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 | Process analysis: variants, DFGs, throughput, deviations, rework, impact | `src/p2p/analysis` | [reports/da.md](reports/da.md) |
 | Survival models at three landmarks (order, goods receipt, invoice) | `src/p2p/ml/landmark_models.py` | [reports/models.md](reports/models.md) |
 | Cost-based alarms vs worklist rules | `src/p2p/ml/alarms.py`, `policy_extras.py` | [reports/alarms.md](reports/alarms.md), [reports/policy_extras.md](reports/policy_extras.md) |
+| Models vs the vendor's own history | `vendor_baseline.py` | [reports/vendor_baseline.md](reports/vendor_baseline.md) |
+| Alarms when slowness is the vendor's contract terms | `terms_alarms.py` | [reports/terms_alarms.md](reports/terms_alarms.md) |
 | Conformal 80% intervals, drift / retraining | `intervals.py`, `drift.py` | [reports/intervals.md](reports/intervals.md), [reports/drift.md](reports/drift.md) |
+| Weekly 80% intervals (quantile GBM + CQR), 5-week backtest | `dynamic_intervals*.py` | [reports/dynamic_intervals_backtest.md](reports/dynamic_intervals_backtest.md) |
 | Weekly payment-run classifier | `src/p2p/ml/payment_runs.py` | [reports/payment_runs.md](reports/payment_runs.md) |
 | Model-serving API (FastAPI) | `api/main.py`, `src/p2p/ml/serving.py` | below |
 | Decisions (definitions locked before results) | [docs/decision-log.md](docs/decision-log.md) | |
@@ -48,9 +53,20 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
   was saved.
 - **No look-ahead features.** Each landmark model only sees events at or before its landmark.
   Vendor history uses only what was known before each order. Tests check both.
-- **Definitions before results.** "Slow", the selection rule (a model replaces Kaplan-Meier only
-  when the bootstrap CI of its gain is above 0 in both folds) and the cost assumptions were
-  written down before the models were fit ([docs/decision-log.md](docs/decision-log.md)).
+- **Definitions before results, and what changed after.** "Slow", the selection rule (a model
+  replaces Kaplan-Meier only when the bootstrap CI of its gain is above 0 in both folds) and the
+  cost assumptions were written down before the models were fit. Some were changed or added
+  after seeing results, and the decision log says which: the signal-check rule (C1) after every
+  landmark failed it, and E1-E5 ([docs/decision-log.md](docs/decision-log.md)).
+- **What was found wrong later, and kept in.** An independent review showed that the main
+  test's baseline (Kaplan-Meier per category, C 0.51) was too weak: the vendor's own history
+  matches or beats the selected models ([reports/vendor_baseline.md](reports/vendor_baseline.md)),
+  and the alarm savings come from vendors that are slow on almost every item
+  ([reports/terms_alarms.md](reports/terms_alarms.md)). Both are reported as found; the served
+  models were not swapped after seeing the test.
+- **Validation reused.** The test period follows items about 99 days, too short to see the
+  75th-percentile day (112 days), so alarms and intervals are reported on fold 3, which also took
+  part in model selection.
 - **Answers stop at 90 days.** About 0.6 of 2-way items and 0.2 of after-GR items are never
   paid, so the models answer "P(paid within 30/60/90 days)" and do not report medians past day 90.
 - **Checks, not prose.** Ruff, pyright strict, import-linter layer contracts, sqlfluff and
@@ -98,12 +114,16 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 }'
 ```
 
-The answer holds P(paid within 30/60/90 days of goods receipt), the median and an interval
-meant to hold 80% of payments (null past day 90; on the test it held 75–83%,
-[reports/intervals.md](reports/intervals.md)), P(slow), the alarm, the three features that
-push the prediction most (coefficient × distance from the train mean, the exact SHAP value of
-a linear predictor), any worklist rule the "today" fields trigger, and notes on what the
-answer could not use (a vendor with no history gets the average vendor). Unknown fields,
+The answer holds P(paid within 30/60/90 days of goods receipt), the median, an interval meant
+to hold 80% of payments (null past day 90), P(slow), the alarm, the three features that push
+the prediction most (coefficient × distance from the train mean, the exact SHAP value of a
+linear predictor), any worklist rule the "today" fields trigger, and notes on what the answer
+could not use (a vendor with no history gets the average vendor). The interval's levels were
+calibrated for a model fit before 2018-07-27 and reused for the served fit before T, so the
+75–83% test coverage in [reports/intervals.md](reports/intervals.md) belongs to that earlier
+fit, not exactly to this one. The served models are the ones selected before the test; the
+vendor's own history does about as well ([reports/vendor_baseline.md](reports/vendor_baseline.md)),
+and alarms are not recommended yet ([reports/terms_alarms.md](reports/terms_alarms.md)). Unknown fields,
 NaN / infinity and facts that contradict the landmark get a 422. The models were trained on
 2018 data: a demonstration, not a production service; retrain before real use
 ([reports/drift.md](reports/drift.md)). The bundle is plain JSON (coefficients,

@@ -136,6 +136,7 @@ def main() -> None:
             "brier_gain": [full["baseline"][1] - full["model"][1]],
             "brier_gain_lo": [float(np.quantile(brier_gain, 0.025))],
             "brier_gain_hi": [float(np.quantile(brier_gain, 0.975))],
+            **week_block_interval(test, label, rng),
         }
     )
     weekly = weekly_table(test)
@@ -144,6 +145,21 @@ def main() -> None:
     weekly.to_parquet(WEEKLY, index=False)
     write_report(overall, gains, weekly, test, len(train), len(train_snaps), len(test_snaps))
     log.info("wrote %s", REPORT_MD)
+
+
+def week_block_interval(
+    test: pd.DataFrame, label: npt.NDArray[np.int64], rng: np.random.Generator
+) -> dict[str, list[float]]:
+    """AUC gain with whole weeks resampled: the weeks differ far more than the POs inside them
+    (run sizes, the year-end move), so this interval is the honest one for "another quarter"."""
+    draws = po_bootstrap_counts(test["snapshot"].astype(str), N_BOOTSTRAP, rng)
+    gains = [
+        scores(label, test["p_model"].to_numpy(dtype=float), c.astype(float))[0]
+        - scores(label, test["p_baseline"].to_numpy(dtype=float), c.astype(float))[0]
+        for c in draws
+    ]
+    low, high = np.quantile(np.asarray(gains), [0.025, 0.975])
+    return {"auc_gain_lo_weeks": [float(low)], "auc_gain_hi_weeks": [float(high)]}
 
 
 def weekly_table(test: pd.DataFrame) -> pd.DataFrame:
@@ -182,8 +198,11 @@ def write_report(
     lines = [
         "# Payment runs: will an open item be paid in this week's run?",
         "",
-        "Payments come in runs (about 75% of Clear Invoice events on a Thursday, about 90% on"
-        " some 33 run days in 2018). Every Wednesday 00:00 UTC each open 3-way item (created,"
+        "Payments come in runs (about 75% of Clear Invoice events on a Thursday over the log,"
+        " Friday took 44-83% of them in September, October, December and January; together"
+        " Thursday and Friday hold over 95% in 11 of 13 months; about 90% fall on some 33 run"
+        " days in 2018)."
+        " Every Wednesday 00:00 UTC each open 3-way item (created,"
         " not paid, not deleted) gets P(paid in the next 7 days) from what is known at that"
         " moment.",
         "",
@@ -207,7 +226,9 @@ def write_report(
         "",
         markdown_table(overall),
         "",
-        "Model minus baseline, 95% PO-bootstrap CI (Brier gain > 0 = model better):",
+        "Model minus baseline, 95% bootstrap CI (Brier gain > 0 = model better): `_lo` / `_hi`"
+        " resample whole POs; `_lo_weeks` / `_hi_weeks` resample whole weeks (13 of them, which"
+        " differ far more than POs do).",
         "",
         markdown_table(gains),
         "",

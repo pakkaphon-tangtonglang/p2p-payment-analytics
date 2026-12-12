@@ -1,6 +1,6 @@
 # Payment runs: will an open item be paid in this week's run?
 
-Payments come in runs (about 75% of Clear Invoice events on a Thursday, about 90% on some 33 run days in 2018). Every Wednesday 00:00 UTC each open 3-way item (created, not paid, not deleted) gets P(paid in the next 7 days) from what is known at that moment.
+Payments come in runs (about 75% of Clear Invoice events on a Thursday over the log, Friday took 44-83% of them in September, October, December and January; together Thursday and Friday hold over 95% in 11 of 13 months; about 90% fall on some 33 run days in 2018). Every Wednesday 00:00 UTC each open 3-way item (created, not paid, not deleted) gets P(paid in the next 7 days) from what is known at that moment.
 
 Train: 1867063 item-weeks from 35 Wednesdays before T (windows end before T, outcomes as of T). Test: 759653 item-weeks from 13 Wednesdays from T on, full log. Baseline = paid share per state cell (category x has GR x has IR x weeks since IR) on train. Model = gradient boosting (sklearn, fixed parameters, not tuned) on the state, age, item attributes and the vendor's implied payment terms (mean log IR-to-payment lag of its items paid before the snapshot), plus the run calendar known at the snapshot (share of the last 4 weeks' payments made in each of those weeks, and the day of the month).
 
@@ -15,11 +15,11 @@ Test paid share per item-week: 0.068; among items with an IR: 0.127; without one
 | baseline | 0.812 | 0.058 |
 | model | 0.932 | 0.047 |
 
-Model minus baseline, 95% PO-bootstrap CI (Brier gain > 0 = model better):
+Model minus baseline, 95% bootstrap CI (Brier gain > 0 = model better): `_lo` / `_hi` resample whole POs; `_lo_weeks` / `_hi_weeks` resample whole weeks (13 of them, which differ far more than POs do).
 
-| auc_gain | auc_gain_lo | auc_gain_hi | brier_gain | brier_gain_lo | brier_gain_hi |
-|---|---|---|---|---|---|
-| 0.119 | 0.114 | 0.125 | 0.011 | 0.009 | 0.012 |
+| auc_gain | auc_gain_lo | auc_gain_hi | brier_gain | brier_gain_lo | brier_gain_hi | auc_gain_lo_weeks | auc_gain_hi_weeks |
+|---|---|---|---|---|---|---|---|
+| 0.119 | 0.114 | 0.124 | 0.011 | 0.010 | 0.012 | 0.086 | 0.155 |
 
 ## Per week (the run list: items with P >= 0.5)
 

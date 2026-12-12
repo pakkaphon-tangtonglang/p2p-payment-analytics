@@ -79,3 +79,8 @@ decided after the results, and says so. Each line: what was chosen, and why.
   q* = 0.67 is shown next to it but not chosen because it looked better on fold 3.
 - **E4** The weekly payment-run classifier is a second DS result; it does not contradict D9
   (a 7-day window from Wednesday covers a run moved from Thursday to Friday).
+- **E5** (after an independent review, 2026-12-12) Slowness that is a vendor's contract terms
+  cannot be fixed by chasing. B4 stays the label; alarm savings are also computed counting a
+  slow item as fixable only when its vendor is not usually slow (smoothed slow rate known before
+  the order >= 0.5; sensitivity 0.3 / 0.7), with a policy that skips those vendors. Decided
+  after seeing results, so reported next to the original, not instead of it.

@@ -7,50 +7,59 @@ the head of accounts payable. Every number links to a report in `reports/`.*
 
 1. **An item takes about 12 weeks from order to first payment.** Median 84 days, P90 136 days for
    the main category (3-way match, invoice before goods receipt), counting open items properly
-   (Kaplan-Meier). 24% of items are "slower than typical" (still unpaid on the category's 75th
-   percentile day). Matching compliance is high (99.5%), so the problem is time, not control.
-   *(reports/da.md)*
+   (Kaplan-Meier). Matching compliance is high (99.5%), so the problem is time, not control.
+   "Slow" below means still unpaid on the category's 75th-percentile day, so about a quarter of
+   items are slow by definition. *(reports/da.md)*
 
-2. **Most of the wait is after the invoice arrives, and it is concentrated.** Five vendors hold 51%
-   of the slow items, and four of them are Packaging suppliers. Packaging invoices wait a median
-   76 days from receipt to payment, against 27 days for Sales, although Packaging invoices arrive
-   sooner after the goods (7 days against 19). The delay sits inside the company (payment terms, blocks or runs), not
-   at the vendor. *(reports/policy_extras.md)*
+2. **Most slow items come from a few vendors that are slow almost every time.** Five vendors hold
+   51% of the slow items, and four of them are Packaging suppliers; two vendors are slow on more
+   than 9 in 10 of their items. Packaging invoices wait a median 76 days from receipt to payment,
+   against 27 days for Sales, although they arrive sooner after the goods (7 days against 19).
+   That pattern looks like long payment terms, not a broken process; the log has no due dates to
+   confirm it. *(reports/policy_extras.md, reports/terms_alarms.md)*
 
-3. **The company pays in weekly runs.** Three quarters or more of payments are cleared on a
-   Thursday. So the useful question is not "which day will this be paid" but "will it make this
-   week's run". *(reports/payment_runs.md)*
+3. **The company pays in weekly runs.** In 11 of 13 months over 95% of payments were cleared on a
+   Thursday or a Friday: Thursday until August, then Friday for 44-83% of payments in
+   September, October, December and January. So the useful question is not "which day will this be paid" but "will it make this
+   week's run". *(reports/payment_runs.md, reports/da.md)*
 
 ## What the models add
 
 - **Weekly run list.** Every Wednesday, each open item gets a probability of being paid in the
   next run. On the held-out period (October 2018 to January 2019) it ranks items with AUC 0.93,
-  against 0.81 for a lookup table of the item's state (has goods receipt / invoice, weeks
-  waiting). In the large-run weeks about 7 in 10 items it lists are paid, and it finds half or
-  more of the items that are. It missed the year-end weeks, when the run moved: the real run
-  calendar, which AP knows in advance, should be an input.
-- **Payment-time models (survival).** Ordering items by how soon they will be paid: concordance
-  0.78 to 0.80 against 0.51 for a per-category average, and an average error of 14 to 15 days
-  against 21 to 25. Useful for ranking, not for promising a date: honest 80% intervals are about
-  six weeks wide. *(reports/models.md, reports/intervals.md)*
-- **Alarms.** The existing worklist rules (invoice without goods receipt; payment block not
-  removed) cost more staff time than they save: only about 1 in 4 of the items they flag ends up
-  slow. Adding model alarms saves staff time after goods receipt (about 15,000 minutes on the
-  check period, with thresholds fixed in advance), but not at order creation. The result depends
-  on cost assumptions that only AP can confirm. *(reports/alarms.md)*
+  against 0.81 for a lookup table of the item's state. Its list is uneven from week to week: over
+  the 13 weeks, the median week has 58% of listed items paid and finds 24% of the paid ones
+  (best week 64% and 71%). It failed in the year-end weeks, when the run moved: the real run
+  calendar, which AP knows in advance, should be an input. *(reports/payment_runs.md)*
+- **Payment time: the vendor's own history does as well as the models.** Looking up how fast
+  this vendor's past items were paid orders items better than the selected survival models at
+  order creation and at invoice (concordance 0.83 against 0.80, and 0.82 against 0.79) and
+  misses by fewer days at every stage (9 to 12 against 14 to 15 days). The models add a little
+  ordering power only at goods receipt. Neither can promise a date: an honest 80% range, updated
+  weekly, is about seven weeks wide. *(reports/vendor_baseline.md,
+  reports/dynamic_intervals_backtest.md)*
+- **Alarms do not pay once contract terms are taken into account.** The existing worklist rules
+  cost more staff time than they save (about 1 in 4 flagged items ends up slow). Model alarms
+  after goods receipt look like a saving (about 15,000 minutes on the check period), but 79% of
+  them go to vendors that are slow almost every time, where chasing cannot beat the contract.
+  Counting only items slower than their vendor's usual, nearly every alarm policy loses time.
+  *(reports/alarms.md, reports/terms_alarms.md)*
 
 ## Recommendations
 
-1. **Review the Packaging payment terms and invoice handling first.** It is the single biggest
-   lever and needs no model. Check whether 70+ days is the contract or a process delay.
-2. **Pilot the weekly run list** for one quarter with the real run calendar as an input, and log
+1. **Review the payment terms of the few usually-slow vendors (mostly Packaging) first.** It is
+   the single biggest lever and needs no model: check whether 70+ days is the contract or a
+   process delay.
+2. **Do not deploy alarms yet.** Ask for due dates; with them, "late" can mean late against the
+   contract, and alarms can be judged on items a check can actually fix.
+3. **Pilot the weekly run list** for one quarter with the real run calendar as an input, and log
    which listed items AP chased. That log is what a future model needs to learn which actions
    actually help.
-3. **Retire or retune the two worklist rules** unless a slow item costs more than about 75 staff
-   minutes; give us the real cost of a slow item and of a check.
 
 ## Limits
 
 No due dates are in the log, so "slow" means slower than the category's usual time, not late
-against a contract. Values are scaled by the data owner (use shares only). Costs are assumptions
-with sensitivity tables, not measurements. The held-out period is three months.
+against a contract. Alarm and interval results come from a validation period that was also used
+to choose the models (the held-out period is too short to see the 75th-percentile day), so they
+are not a clean out-of-sample test. Values are scaled by the data owner (use shares only). Costs
+are assumptions with sensitivity tables, not measurements. The held-out period is three months.
