@@ -7,13 +7,15 @@ the head of accounts payable. Every number links to a report in `reports/`.*
 
 1. **An item takes about 12 weeks from order to first payment.** Median 84 days, P90 136 days for
    the main category (3-way match, invoice before goods receipt), counting open items properly
-   (Kaplan-Meier). Matching compliance is high (99.5%), so the problem is time, not control.
+   (Kaplan-Meier). Matching compliance is high (99.5% of complete items; 97.1% with the stricter order-matched
+   check of earlier work), so the problem is time, not control.
    "Slow" below means still unpaid on the category's 75th-percentile day, so about a quarter of
    items are slow by definition. *(reports/da.md)*
 
-2. **Most slow items come from a few vendors that are slow almost every time.** Five vendors hold
-   51% of the slow items, and four of them are Packaging suppliers; two vendors are slow on more
-   than 9 in 10 of their items. Packaging invoices wait a median 76 days from receipt to payment,
+2. **Half of the slow items come from five vendors.** Five vendors hold 51% of the slow items
+   (vendors ranked on data before the test period; 49% over the whole 2018 log), and four of them
+   are Packaging suppliers. Two of the five are slow on more than 9 in 10 of their items; the
+   other three on about half or fewer. Packaging invoices wait a median 76 days from receipt to payment,
    against 27 days for Sales, although they arrive sooner after the goods (7 days against 19).
    That pattern looks like long payment terms, not a broken process; the log has no due dates to
    confirm it. *(reports/policy_extras.md, reports/terms_alarms.md)*

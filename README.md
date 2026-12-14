@@ -12,9 +12,10 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 
 **สิ่งที่พบ**
 - **ใช้เวลาตั้งแต่สั่งซื้อจนจ่ายเงินครั้งแรกประมาณ 12 สัปดาห์:** ค่ามัธยฐาน 84 วัน ส่วนการจับคู่เอกสาร
-  (3-way match) ถูกต้อง 99.5% ปัญหาจึงอยู่ที่เวลา ไม่ใช่การควบคุม
-- **ความช้ามาจาก vendor ไม่กี่เจ้าที่ช้าแทบทุกครั้ง:** vendor 5 เจ้าคิดเป็น 51% ของรายการช้า
-  4 ใน 5 อยู่ในหมวด Packaging และบางเจ้าช้ากว่า 9 ใน 10 ใบ Packaging ใช้เวลา "ได้ใบแจ้งหนี้ →
+  (3-way match) ถูกต้อง 99.5% ของรายการที่จบแล้ว (97.1% ถ้าใช้วิธีตรวจแบบเข้มของงานเดิม)
+  ปัญหาจึงอยู่ที่เวลา ไม่ใช่การควบคุม
+- **ครึ่งหนึ่งของรายการช้ามาจาก vendor 5 เจ้า:** 51% ของรายการช้า (จัดอันดับจากข้อมูลก่อนช่วง test;
+  ทั้งปี 2018 ได้ 49%) 4 ใน 5 อยู่ในหมวด Packaging มี 2 เจ้าที่ช้ากว่า 9 ใน 10 ใบ อีก 3 เจ้าช้าราวครึ่งหนึ่งหรือน้อยกว่า Packaging ใช้เวลา "ได้ใบแจ้งหนี้ →
   จ่ายเงิน" 76 วัน (Sales 27 วัน) ลักษณะนี้ดูเป็นเงื่อนไขสัญญามากกว่ากระบวนการพัง
 - **บริษัทจ่ายเงินเป็นรอบรายสัปดาห์ (ส่วนใหญ่วันพฤหัส บางเดือนย้ายไปวันศุกร์):** โมเดลที่ทายทุกวันพุธว่า
   "ใบไหนจะทันรอบนี้" ได้ AUC 0.93 เทียบกับ 0.81 ของตารางที่ดูแค่สถานะเอกสาร แต่ผลรายสัปดาห์
@@ -43,15 +44,16 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 | Conformal 80% intervals, drift / retraining | `intervals.py`, `drift.py` | [reports/intervals.md](reports/intervals.md), [reports/drift.md](reports/drift.md) |
 | Weekly 80% intervals (quantile GBM + CQR), 5-week backtest | `dynamic_intervals*.py` | [reports/dynamic_intervals_backtest.md](reports/dynamic_intervals_backtest.md) |
 | Weekly payment-run classifier | `src/p2p/ml/payment_runs.py` | [reports/payment_runs.md](reports/payment_runs.md) |
-| Model-serving API (FastAPI) | `api/main.py`, `src/p2p/ml/serving.py` | below |
+| Model-serving API (FastAPI) | `api/main.py`, `src/p2p/ml/serving.py` | below, [reports/serving_test_gap.md](reports/serving_test_gap.md) |
 | Power BI dashboard (3 pages: overview, vendors, payment runs) | `powerbi/powerbi1.pbip`, `src/p2p/analysis/powerbi.py` | below |
 | Decisions (definitions locked before results) | [docs/decision-log.md](docs/decision-log.md) | |
 
 ## How the results were kept honest
 
 - **Time split, not random.** Train = items created before 2018-10-11 (T), seen as of T. Model
-  choice used two rolling folds before T. The test after T was scored once, after the choice
-  was saved.
+  choice used two rolling folds before T. The test after T was scored after the choice was
+  saved, and the choice was not changed after seeing it. The code can rerun the test
+  (`--test-only`), so this rests on the commit history, not on a lock.
 - **No look-ahead features.** Each landmark model only sees events at or before its landmark.
   Vendor history uses only what was known before each order. Tests check both.
 - **Definitions before results, and what changed after.** "Slow", the selection rule (a model
@@ -106,9 +108,11 @@ python -m p2p.analysis.powerbi    # star schema -> data/processed/marts/powerbi/
 Then open `powerbi/powerbi1.pbip` in Power BI Desktop. It is a Power BI project (text files:
 TMDL for the model, PBIR JSON for the pages), so changes show up in a diff. The parquet folder
 is the Power Query parameter `DataFolder` (Home > Transform data > Edit parameters); set it to
-your copy before refreshing. Every number on the pages matches [reports/da.md](reports/da.md),
-[reports/payment_runs.md](reports/payment_runs.md) or `p2p.analysis.powerbi` (tested in
-`tests/test_powerbi.py`). Vendor "usually slow" there is described over the whole log; the
+your copy before refreshing. The pages read the tables that `p2p.analysis.powerbi` exports, built from the
+same SQL as [reports/da.md](reports/da.md) and [reports/payment_runs.md](reports/payment_runs.md);
+`tests/test_powerbi.py` checks the vendor table's SQL on a small example, not every card against
+the reports. Periods differ in places: the top-5 vendor share is 49% on the dashboard (whole 2018
+log) and 51% in the memo (vendors ranked on data before the test period). Vendor "usually slow" there is described over the whole log; the
 models use only what was known before each item was created (E5 in the decision log).
 
 ### API
@@ -145,20 +149,35 @@ The answer leads with `history`: P(paid within 30/60/90 days) and the median fro
 vendor's own past items at that landmark (its category's when the vendor has fewer than 30),
 the predictor that did best ([reports/vendor_baseline_folds.md](reports/vendor_baseline_folds.md)).
 After it come the selected model's P(paid within 30/60/90 days of goods receipt), the median, an interval meant
-to hold 80% of payments (null past day 90), P(slow), the alarm, the three features that push
+to hold 80% of payments (null past day 90), P(slow), the alarm (null at L0, where the tuned
+threshold is 1.0 and it can never fire), the three features that push
 the prediction most (coefficient × distance from the train mean, the exact SHAP value of a
 linear predictor), any worklist rule the "today" fields trigger, and notes on what the answer
 could not use (a vendor with no history gets the average vendor). The interval's levels were
 calibrated for a model fit before 2018-07-27 and reused for the served fit before T, so the
 75–83% test coverage in [reports/intervals.md](reports/intervals.md) belongs to that earlier
-fit, not exactly to this one. The models are the ones selected before the test (kept for the
+fit, not exactly to this one. Most of these intervals are open above ("day X or later": three in
+four at L0), and the conformal step lowered test coverage at L0 and L1 (0.755 and 0.773, against
+0.834 and 0.837 for the model's own 10-90% points). The alarm thresholds were likewise tuned on
+fold 2 and reused for the fit before T. The API reads each vendor's history from one table
+frozen at T, while the main test read it as of each item; scored the deployed way, the test C
+drops by at most 0.002 and MAE-PO rises by at most 0.1 day
+([reports/serving_test_gap.md](reports/serving_test_gap.md)). The models are the ones selected before the test (kept for the
 reasons and the interval), and alarms are not recommended yet ([reports/terms_alarms.md](reports/terms_alarms.md)). Unknown fields,
-NaN / infinity and facts that contradict the landmark get a 422. The models were trained on
+NaN / infinity, values far outside the log (e.g. above 1 billion EUR) and facts that contradict the
+landmark get a 422. A spend area, document type or company not seen in training counts as the
+most common one, as rare ones do in training, and `notes` says so. The models were trained on
 2018 data: a demonstration, not a production service; retrain before real use
 ([reports/drift.md](reports/drift.md)). The bundle is plain JSON (coefficients,
 baselines, vendor history), so serving needs numpy, not a survival library;
 `serving_build` refuses to write it unless it reproduces the fitted models on every train row
 and requests built from train rows encode exactly as training did (`serving_parity.py`).
+
+## Not done yet
+
+- The Databricks Free Edition + MLflow version of the pipeline is planned but not started.
+- The live API has no sign-in or rate limit: it is a free-tier demo, and heavy use stops it for
+  the rest of the day (60 CPU minutes).
 
 ## Related work
 
