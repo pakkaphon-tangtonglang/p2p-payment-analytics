@@ -39,6 +39,13 @@ N_REASONS = 3
 RULE_DAYS = 7.0  # D1: rules a and b
 MISSING_SPEND_AREA = "(missing)"
 MAX_TEXT = 200  # longest accepted text field
+# Upper bounds well above anything in the log (max 29M EUR, 429 items in a PO, 25 quantity
+# changes): larger values are typing errors and gave answers like "paid in 1 day".
+MAX_VALUE_EUR = 1e9
+MAX_PO_ITEMS = 10_000
+MAX_CHANGES = 1_000
+MAX_DAYS = 3650.0  # ten years
+LEVEL_SOURCES = ("spend_area", "document_type", "company")  # categorical request fields
 
 
 class Column(BaseModel):
@@ -114,6 +121,9 @@ class Bundle(BaseModel):
     p75_days: dict[str, float]
     p90_days: dict[str, float]
     vendors: dict[str, VendorHistory]
+    # every level of LEVEL_SOURCES seen in training: an unseen one counts as the reference
+    # (as rare levels do in training), and the answer says so
+    known_levels: dict[str, list[str]]
     models: dict[str, LandmarkModel]
 
 
@@ -127,29 +137,31 @@ class PoState(BaseModel):
     landmark: Landmark
     item_category: ThreeWay
     vendor: str
-    document_type: str
-    company: str
+    document_type: str | None = Field(default=None, description="None: the most common type")
+    company: str | None = Field(default=None, description="None: the most common company")
     spend_area: str = MISSING_SPEND_AREA
-    value_eur: float = Field(ge=0)
-    po_items: int = Field(ge=1, description="items of the PO created by the landmark")
-    days_create_to_landmark: float = Field(ge=0, description="0 at L0")
+    value_eur: float = Field(ge=0, le=MAX_VALUE_EUR)
+    po_items: int = Field(ge=1, le=MAX_PO_ITEMS, description="items of the PO by the landmark")
+    days_create_to_landmark: float = Field(ge=0, le=MAX_DAYS, description="0 at L0")
     has_requisition: bool = False
     from_srm: bool = False
     order_confirmed: bool = False
     approval_changed: bool = False
     has_ses: bool = False
-    quantity_changes: int = Field(default=0, ge=0)
-    price_changes: int = Field(default=0, ge=0)
+    quantity_changes: int = Field(default=0, ge=0, le=MAX_CHANGES)
+    price_changes: int = Field(default=0, ge=0, le=MAX_CHANGES)
     days_create_to_gr: float | None = Field(
-        default=None, ge=0, description="None: no goods receipt by the landmark"
+        default=None, ge=0, le=MAX_DAYS, description="None: no goods receipt by the landmark"
     )
     ir_weekday: int | None = Field(
         default=None, ge=0, le=6, description="L2: weekday of the IR, Amsterdam, 0 = Monday"
     )
-    days_open_today: float | None = Field(default=None, ge=0, description="rule d")
-    days_ir_without_gr_today: float | None = Field(default=None, ge=0, description="rule a")
+    days_open_today: float | None = Field(default=None, ge=0, le=MAX_DAYS, description="rule d")
+    days_ir_without_gr_today: float | None = Field(
+        default=None, ge=0, le=MAX_DAYS, description="rule a"
+    )
     days_gr_with_block_today: float | None = Field(
-        default=None, ge=0, description="rule b: GR after an earlier IR, block still on"
+        default=None, ge=0, le=MAX_DAYS, description="rule b: GR after an earlier IR, block on"
     )
 
     @model_validator(mode="after")
@@ -172,6 +184,16 @@ class PoState(BaseModel):
             raise ValueError(msg)
         if self.landmark == "L2" and gr is not None and gr > self.days_create_to_landmark:
             msg = "L2: a goods receipt after the invoice had not happened yet: send null"
+            raise ValueError(msg)
+        if self.landmark == "L0" and self.ir_weekday is not None:
+            msg = "L0 is the Create: there is no invoice yet (ir_weekday = null)"
+            raise ValueError(msg)
+        if gr is not None and self.days_ir_without_gr_today is not None:
+            msg = "the goods receipt is there: days_ir_without_gr_today (rule a) must be null"
+            raise ValueError(msg)
+        today = self.days_open_today
+        if today is not None and today < self.days_create_to_landmark:
+            msg = "days_open_today is before the landmark: today cannot be earlier"
             raise ValueError(msg)
         return self
 
@@ -203,7 +225,7 @@ class Prediction(BaseModel):
     interval_high_days: float | None  # None: open above 90
     p_slow: float
     slow_day: float  # the category's P75, in days from Create
-    alarm: bool
+    alarm: bool | None  # None: the tuned threshold is 1.0, so the alarm can never fire (L0)
     reasons: list[Reason]
     rule_hits: list[str]
     notes: list[str]  # what the answer could not use, e.g. a vendor with no history
@@ -230,8 +252,8 @@ def raw_features(state: PoState, bundle: Bundle) -> dict[str, float | str]:
         "gr_lag_vs_vendor": gr_gap,
         "ir_before_gr": float(gr_days is None),
         "spend_area": state.spend_area,
-        "document_type": state.document_type,
-        "company": state.company,
+        "document_type": state.document_type or "",
+        "company": state.company or "",
         "ir_weekday": "" if state.ir_weekday is None else str(state.ir_weekday),
         "item_category": state.item_category,
     }
@@ -311,9 +333,18 @@ def rule_hits(state: PoState, bundle: Bundle) -> list[str]:
 
 
 def notes(state: PoState, bundle: Bundle) -> list[str]:
-    if state.vendor in bundle.vendors:
-        return []
-    return [f"vendor has no history before {bundle.trained_until}: the average vendor was used"]
+    found: list[str] = []
+    if state.vendor not in bundle.vendors:
+        found.append(
+            f"vendor has no history before {bundle.trained_until}: the average vendor was used"
+        )
+    for source in LEVEL_SOURCES:
+        value: str | None = getattr(state, source)
+        if value is not None and value not in bundle.known_levels[source]:
+            found.append(
+                f"{source} {value!r} was not seen in training: it counts as the most common one"
+            )
+    return found
 
 
 def history(state: PoState, model: LandmarkModel) -> History:
@@ -362,7 +393,7 @@ def predict(state: PoState, bundle: Bundle) -> Prediction:
         interval_high_days=first_day(cdf, model.interval_hi),
         p_slow=p_slow,
         slow_day=slow_day,
-        alarm=p_slow > model.alarm_threshold,
+        alarm=None if model.alarm_threshold >= 1.0 else p_slow > model.alarm_threshold,
         reasons=reasons(model, x),
         rule_hits=rule_hits(state, bundle),
         notes=notes(state, bundle) + history_notes(answer),

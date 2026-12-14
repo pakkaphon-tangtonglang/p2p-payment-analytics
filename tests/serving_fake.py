@@ -16,6 +16,11 @@ GR_PRIOR_DAYS = 5.0
 CATEGORY_CURVE = {"p_paid": [0.2, 0.5, 0.7], "median_days": 60.0, "n_items": 1000}
 V1_CURVE = {"p_paid": [0.05, 0.1, 0.3], "median_days": None, "n_items": 40}
 CATEGORIES = {BEFORE_GR: CATEGORY_CURVE, AFTER_GR: CATEGORY_CURVE}
+KNOWN_LEVELS = {
+    "spend_area": ["(missing)", "Packaging", "Sales"],
+    "document_type": ["Standard PO"],
+    "company": ["companyID_0000"],
+}
 
 
 def fake_bundle() -> Bundle:
@@ -28,6 +33,7 @@ def fake_bundle() -> Bundle:
             "p75_days": {BEFORE_GR: 112.0, AFTER_GR: 129.0},
             "p90_days": {BEFORE_GR: 134.0, AFTER_GR: 180.0},
             "vendors": {"V1": {"slow_rate": 0.6, "mean_log_gr_lag": math.log1p(VENDOR_LAG_DAYS)}},
+            "known_levels": KNOWN_LEVELS,
             "models": {
                 "L0": {
                     "landmark": "L0",

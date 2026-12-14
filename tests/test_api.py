@@ -31,7 +31,7 @@ def test_predict_contract(client: TestClient) -> None:
     body = response.json()
     assert 0.0 <= body["p_slow"] <= 1.0
     assert body["median_days"] is None or body["median_days"] >= 0.0
-    assert isinstance(body["alarm"], bool)
+    assert body["alarm"] is None  # L0 threshold 1.0: the alarm can never fire
     assert body["reasons"][0]["feature"] == "vendor_slow_rate"
     assert body["rule_hits"][0].startswith("d:")
 

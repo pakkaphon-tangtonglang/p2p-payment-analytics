@@ -36,6 +36,7 @@ from p2p.ml.serving import (
     AFTER_GR,
     BASELINE_DAYS,
     BEFORE_GR,
+    LEVEL_SOURCES,
     Bundle,
     LandmarkModel,
     VendorHistory,
@@ -219,6 +220,14 @@ def report_extras(landmark: str, model: str) -> dict[str, object]:
     }
 
 
+def known_levels(raws: list[pd.DataFrame]) -> dict[str, list[str]]:
+    """Every level of the request's categorical fields seen in the train rows."""
+    return {
+        source: sorted({str(v) for raw in raws for v in raw[source].astype(str).unique()})
+        for source in LEVEL_SOURCES
+    }
+
+
 def build(events: pd.DataFrame) -> Bundle:
     selection = pd.read_parquet(REPORTS / "models_selection.parquet")
     selected = dict(zip(selection["landmark"], selection["model"], strict=True))
@@ -248,6 +257,10 @@ def build(events: pd.DataFrame) -> Bundle:
     categories = thresholds["item_category"].astype(str).tolist()
     p75 = dict(zip(categories, thresholds["p75_days"].to_numpy(dtype=float).tolist(), strict=True))
     p90 = dict(zip(categories, thresholds["p90_days"].to_numpy(dtype=float).tolist(), strict=True))
+    raws = {
+        landmark: with_raw_features(train_out, train_events, landmark, gr_prior, labels)
+        for landmark in ft.LANDMARKS
+    }
     bundle = Bundle(
         trained_until=str(SPLIT_CUTOFF.date()),
         slow_prior=SLOW_PRIOR,
@@ -255,10 +268,10 @@ def build(events: pd.DataFrame) -> Bundle:
         p75_days={c: p75[c] for c in (BEFORE_GR, AFTER_GR)},
         p90_days={c: p90[c] for c in (BEFORE_GR, AFTER_GR)},
         vendors=vendors,
+        known_levels=known_levels(list(raws.values())),
         models=models,
     )
-    for landmark in ft.LANDMARKS:  # requests must encode as training did
-        raw = with_raw_features(train_out, train_events, landmark, gr_prior, labels)
+    for landmark, raw in raws.items():  # requests must encode as training did
         check_parity(bundle, raw, landmark)
         log.info("%s train/serve parity checked", landmark)
     return bundle

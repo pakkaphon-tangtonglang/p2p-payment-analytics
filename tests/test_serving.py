@@ -23,7 +23,7 @@ def test_cox_probabilities_follow_the_baseline_and_vendor_prior() -> None:
     assert result.p_paid_90 == pytest.approx(1.0 - math.exp(-0.90 * ratio))
     assert result.p_slow == pytest.approx(math.exp(-1.12 * ratio))  # P75 = 112 days
     assert result.median_days is None  # 114 days: after 90, not reported (B10)
-    assert result.alarm is False  # L0 threshold 1.0: never
+    assert result.alarm is None  # L0 threshold 1.0: the alarm can never fire
 
 
 def test_unknown_vendor_is_flagged() -> None:
@@ -32,6 +32,31 @@ def test_unknown_vendor_is_flagged() -> None:
         "vendor has too few items at this landmark: history is its category's",
     ]
     assert predict(state(vendor="V1"), fake_bundle()).notes == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"spend_area": "sales"}, ["spend_area 'sales'"]),  # typo of "Sales"
+        ({"spend_area": "Sales "}, ["spend_area 'Sales '"]),
+        (
+            {"company": "companyID_9999", "document_type": "EC Purchase order"},
+            ["document_type 'EC Purchase order'", "company 'companyID_9999'"],
+        ),
+        ({"spend_area": "Sales"}, []),
+    ],
+)
+def test_levels_not_seen_in_training_are_flagged(
+    changes: dict[str, object], expected: list[str]
+) -> None:
+    found = predict(state(vendor="V1", **changes), fake_bundle()).notes
+    assert [note.split(" was not seen")[0] for note in found] == expected
+
+
+def test_document_type_and_company_are_optional() -> None:
+    body = request(vendor="V1")
+    del body["document_type"], body["company"]
+    assert predict(PoState.model_validate(body), fake_bundle()).notes == []
 
 
 def test_history_is_the_vendor_curve_when_there_is_one() -> None:
@@ -142,6 +167,25 @@ def test_worklist_rules(changes: dict[str, object], expected: list[str]) -> None
         },
         {"days_create_to_gr_typo": 3.0},  # a misspelt field must not be dropped silently
         {"vendor": "v" * 1000},
+        {"ir_weekday": 3},  # L0: no invoice yet
+        # the GR is there, so "invoice without GR" (rule a) cannot be true today
+        {
+            "landmark": "L1",
+            "days_create_to_landmark": 5.0,
+            "days_create_to_gr": 5.0,
+            "days_ir_without_gr_today": 30.0,
+        },
+        # today cannot be before the landmark
+        {
+            "landmark": "L1",
+            "days_create_to_landmark": 50.0,
+            "days_create_to_gr": 50.0,
+            "days_open_today": 10.0,
+        },
+        {"value_eur": 1e308},  # answered "paid in 1 day"
+        {"quantity_changes": 10**18},  # answered p_slow = 1 with an alarm
+        {"po_items": 10**9},
+        {"days_open_today": 1e9},
     ],
 )
 def test_invalid_requests_are_refused(changes: dict[str, object]) -> None:
