@@ -5,8 +5,8 @@
     "x": 1096,
     "y": 264,
     "z": 8000,
-    "width": 792,
     "height": 760,
+    "width": 792,
     "tabOrder": 8000
   },
   "visual": {
@@ -135,38 +135,6 @@
                   "Value": "15D"
                 }
               }
-            },
-            "rowPadding": {
-              "expr": {
-                "Literal": {
-                  "Value": "6D"
-                }
-              }
-            },
-            "gridHorizontal": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            },
-            "gridHorizontalColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Literal": {
-                      "Value": "'#E5E7EB'"
-                    }
-                  }
-                }
-              }
-            },
-            "gridVertical": {
-              "expr": {
-                "Literal": {
-                  "Value": "false"
-                }
-              }
             }
           }
         }
@@ -185,17 +153,6 @@
               "expr": {
                 "Literal": {
                   "Value": "true"
-                }
-              }
-            },
-            "fontColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Literal": {
-                      "Value": "'#6B7280'"
-                    }
-                  }
                 }
               }
             }
@@ -260,8 +217,95 @@
             }
           }
         }
+      ],
+      "stylePreset": [
+        {
+          "properties": {
+            "name": {
+              "expr": {
+                "Literal": {
+                  "Value": "'AlternatingRowsNew'"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "c29fce007290d026c46a",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "dim_vendor"
+              }
+            },
+            "Property": "vendor"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "be2bf190a147a0e705d7",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "dim_vendor"
+              }
+            },
+            "Property": "main_spend_area"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "2073e405ab3f5cfdddf7",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "fact_po_item"
+              }
+            },
+            "Property": "Slow items, top 20 vendors"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "2bdf9352559eaaa9cc8a",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "fact_po_item"
+              }
+            },
+            "Property": "Slow share"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "85f4d08da199b5509115",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "dim_vendor"
+              }
+            },
+            "Property": "usually_slow"
+          }
+        },
+        "type": "Categorical"
+      }
+    ]
   }
 }

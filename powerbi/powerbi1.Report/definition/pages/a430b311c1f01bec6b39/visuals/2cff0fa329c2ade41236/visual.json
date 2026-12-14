@@ -5,8 +5,8 @@
     "x": 1096,
     "y": 264,
     "z": 9000,
-    "width": 792,
     "height": 760,
+    "width": 792,
     "tabOrder": 9000
   },
   "visual": {
@@ -135,38 +135,6 @@
                   "Value": "15D"
                 }
               }
-            },
-            "rowPadding": {
-              "expr": {
-                "Literal": {
-                  "Value": "6D"
-                }
-              }
-            },
-            "gridHorizontal": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            },
-            "gridHorizontalColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Literal": {
-                      "Value": "'#E5E7EB'"
-                    }
-                  }
-                }
-              }
-            },
-            "gridVertical": {
-              "expr": {
-                "Literal": {
-                  "Value": "false"
-                }
-              }
             }
           }
         }
@@ -185,17 +153,6 @@
               "expr": {
                 "Literal": {
                   "Value": "true"
-                }
-              }
-            },
-            "fontColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Literal": {
-                      "Value": "'#6B7280'"
-                    }
-                  }
                 }
               }
             }
@@ -260,8 +217,95 @@
             }
           }
         }
+      ],
+      "stylePreset": [
+        {
+          "properties": {
+            "name": {
+              "expr": {
+                "Literal": {
+                  "Value": "'AlternatingRowsNew'"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "2cb8d04fc660c0d47fa6",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "payment_runs_weekly"
+              }
+            },
+            "Property": "Week"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "f6d987c4643a07dcc6b0",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "payment_runs_weekly"
+              }
+            },
+            "Property": "paid_this_run"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "fcef6ecadd698dcfca08",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "payment_runs_weekly"
+              }
+            },
+            "Property": "predicted_paid"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "2eddaa592a5a72c5f89c",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "payment_runs_weekly"
+              }
+            },
+            "Property": "precision"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "958cd645ccaa2efc9853",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "payment_runs_weekly"
+              }
+            },
+            "Property": "recall"
+          }
+        },
+        "type": "Advanced"
+      }
+    ]
   }
 }
