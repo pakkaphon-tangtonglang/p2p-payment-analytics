@@ -99,6 +99,10 @@ The other reports have their own `python -m p2p.ml.<name>_run` (see each module'
 python -m p2p.analysis.powerbi    # star schema -> data/processed/marts/powerbi/*.parquet
 ```
 
+![Overview page](docs/img/dashboard_overview.png)
+![Vendors page: Pareto of slow items](docs/img/dashboard_vendors.png)
+![Payment runs page](docs/img/dashboard_payment_runs.png)
+
 Then open `powerbi/powerbi1.pbip` in Power BI Desktop. It is a Power BI project (text files:
 TMDL for the model, PBIR JSON for the pages), so changes show up in a diff. The parquet folder
 is the Power Query parameter `DataFolder` (Home > Transform data > Edit parameters); set it to
