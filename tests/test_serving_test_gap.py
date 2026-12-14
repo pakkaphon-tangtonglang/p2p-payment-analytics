@@ -54,3 +54,39 @@ def test_bundle_prediction_matches_predict() -> None:
         [single.p_paid_30, single.p_paid_60, single.p_paid_90]
     )
     assert batch.median[0] == single.median_days
+
+
+def test_l2_without_a_goods_receipt_has_no_gr_gap_as_in_serving() -> None:
+    bundle = fake_bundle()
+    states = [
+        PoState.model_validate(
+            request(landmark="L2", vendor="V1", ir_weekday=3, days_create_to_landmark=20.0)
+        ),  # IR before GR: no GR by the landmark
+        PoState.model_validate(
+            request(
+                landmark="L2",
+                vendor="V1",
+                ir_weekday=3,
+                days_create_to_landmark=20.0,
+                days_create_to_gr=GR_DAYS,
+            )
+        ),
+    ]
+    tested = pd.DataFrame(
+        {
+            "vendor": ["V1", "V1"],
+            "item_category": [BEFORE_GR, BEFORE_GR],
+            "vendor_slow_rate": [0.9, 0.9],
+            "gr_lag_vs_vendor": [0.0, 0.7],
+            "ir_before_gr": [1.0, 0.0],
+        }
+    )
+    own_lag = pd.Series([math.log1p(99.0), math.log1p(GR_DAYS)])  # a later GR must not count
+    deployed = as_deployed(tested, bundle, own_lag)
+    served = [raw_features(s, bundle) for s in states]
+    assert deployed["gr_lag_vs_vendor"].tolist() == pytest.approx(
+        [float(r["gr_lag_vs_vendor"]) for r in served]
+    )
+    assert deployed["vendor_slow_rate"].tolist() == pytest.approx(
+        [float(r["vendor_slow_rate"]) for r in served]
+    )

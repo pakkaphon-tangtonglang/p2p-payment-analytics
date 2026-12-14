@@ -2,7 +2,7 @@
 
 Full log (Create 2018 to 2019-01-18). Built by `python -m p2p.analysis.run`; the same tables are the marts Power BI reads.
 
-## 1. Variants (DECISIONS B12)
+## 1. Variants (decision log B12)
 
 `exact` = every activity in order, repeats kept (main). `collapsed` = a run of the same activity counted once (secondary). Without 'Vendor creates' (B6): with it the log has 11,973 exact variants, the number earlier work reports.
 
@@ -100,7 +100,7 @@ flowchart LR
     Create_Purchase_Requisition_Item["Create Purchase Requisition Item"] -->|19% · 0.6 d| Create_Purchase_Order_Item["Create Purchase Order Item"]
 ```
 
-## 3. Throughput (DECISIONS B7)
+## 3. Throughput (decision log B7)
 
 Main number: days from Create to the first payment (B1); consignment: Create to the first goods receipt (B2). Open items are censored at the log end and deleted items at the delete (B3), so median and P90 are Kaplan-Meier estimates ('not reached' = the curve stops above that level). `done_only_*` uses finished items only, as most earlier work did: it is shorter because the slow items are still open.
 
@@ -141,7 +141,7 @@ By total wait (where most of the waiting adds up):
 | Clear Invoice | Cancel Invoice Receipt | 2,087 | 81.9 | 167.1 | 185,470.4 |
 | Clear Invoice | Record Invoice Receipt | 3,342 | 3.9 | 131.7 | 128,706.3 |
 
-Payment CIs per month by weekday (Europe/Amsterdam, DECISIONS D2):
+Payment CIs per month by weekday (Europe/Amsterdam, decision log D2):
 
 | payment_month | n_payments | thursday_share | friday_share |
 |---|---|---|---|
@@ -159,7 +159,7 @@ Payment CIs per month by weekday (Europe/Amsterdam, DECISIONS D2):
 | 2018-12 | 9,073 | 12.1% | 83.0% |
 | 2019-01 | 17,466 | 53.1% | 43.6% |
 
-## 4. Deviations (DECISIONS B5, B4, B10, D3)
+## 4. Deviations (decision log B5, B4, B10, D3)
 
 Compliance is judged on complete items only (`complete_share` shows how many that is); `compliant_ckm_share` = the order-matched check of earlier work (B8), for comparison. Slow = still unpaid at the category P75 learned on the train view (thresholds below). Values are the data owner's scaled amounts: read them as shares only.
 
@@ -178,7 +178,7 @@ Thresholds (Kaplan-Meier on the view as of T):
 | 3-way match, invoice after GR | 128.9 | 180.0 |
 | 3-way match, invoice before GR | 112.1 | 134.1 |
 
-## 5. Rework (DECISIONS B13)
+## 5. Rework (decision log B13)
 
 Rework event = Change Price, Change Quantity, Cancel Goods Receipt, Cancel Invoice Receipt, Cancel Subsequent Invoice. Pareto: fewest values holding >= 80% of the events.
 
@@ -238,7 +238,7 @@ Top 10 by rework events: vendor
 
 ## 6. Impact (assumptions, not measurements)
 
-Invoices = 'Record Invoice Receipt' events as recorded (cancelled ones were processed too) x APQC cost per invoice (Western, external; US dollars). Rework = rework events x assumed minutes x labour rate (DECISIONS D4). low/base/high move every assumption the same way: a range, not a confidence interval.
+Invoices = 'Record Invoice Receipt' events as recorded (cancelled ones were processed too) x APQC cost per invoice (Western, external; US dollars). Rework = rework events x assumed minutes x labour rate (decision log D4). low/base/high move every assumption the same way: a range, not a confidence interval.
 
 | scenario | n_invoices | invoice_cost_usd | n_rework_events | rework_hours | rework_cost_eur | rework_cost_thb |
 |---|---|---|---|---|---|---|

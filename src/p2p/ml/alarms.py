@@ -1,4 +1,4 @@
-"""Cost-based alarms (PLAN "Worklist / alarms", DECISIONS B4, D4-D7).
+"""Cost-based alarms (PLAN "Worklist / alarms", decision log B4, D4-D7).
 
 Question: at a landmark, is it worth checking an item now so that it does not end up "slower
 than typical" (unpaid and not deleted on its P75 day, B4)?

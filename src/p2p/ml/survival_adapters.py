@@ -138,7 +138,7 @@ def cox_stratified(
     )
 
 
-AFT_FAMILIES = ("weibull", "lognormal", "loglogistic")  # DECISIONS C4
+AFT_FAMILIES = ("weibull", "lognormal", "loglogistic")  # decision log C4
 AFT_MIN_DAYS = 1.0 / 1440.0  # AFT needs t > 0: a payment in the landmark's minute -> 1 minute
 
 
@@ -279,19 +279,20 @@ class TimeMetrics:
 
 
 def auc_and_brier(
-    train_time: npt.NDArray[np.float64],
-    train_event: npt.NDArray[np.bool_],
-    test_time: npt.NDArray[np.float64],
-    test_event: npt.NDArray[np.bool_],
+    time: npt.NDArray[np.float64],
+    event: npt.NDArray[np.bool_],
     p_paid: npt.NDArray[np.float64],
     times: npt.NDArray[np.float64],
 ) -> TimeMetrics:
     """Cumulative/dynamic AUC with P(paid by t) as the risk score, and the IPCW Brier score of
-    S(t) = 1 - P(paid by t). `p_paid` has one column per time."""
-    train = Surv.from_arrays(train_event, train_time)
-    test = Surv.from_arrays(test_event, test_time)
-    auc, _ = cumulative_dynamic_auc(train, test, p_paid, times)
-    _, brier = brier_score(train, test, 1.0 - p_paid, times)
+    S(t) = 1 - P(paid by t), on one scored set. `p_paid` has one column per time.
+
+    scikit-survival estimates the censoring curve G from its `survival_train` argument, so the
+    scored set is passed there too: G must describe how this set is censored (as for Uno's C,
+    make_reference). The train set, followed much longer, gave weights up to 5x too small."""
+    scored = Surv.from_arrays(event, time)
+    auc, _ = cumulative_dynamic_auc(scored, scored, p_paid, times)
+    _, brier = brier_score(scored, scored, 1.0 - p_paid, times)
     return TimeMetrics(
         times, np.asarray(auc, dtype=np.float64), np.asarray(brier, dtype=np.float64)
     )

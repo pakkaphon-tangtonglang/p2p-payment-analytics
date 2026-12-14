@@ -1,6 +1,6 @@
 # Alarms: is a model alarm worth it on top of the worklist rules?
 
-Cost model (DECISIONS D4-D7, Fahrenkrog-Petersen et al. 2022): an intervention costs 10 staff minutes and prevents a slow outcome with probability 0.5; a slow item nobody chased costs 30 minutes; a false alarm costs 0 extra. Money: EUR 0.45 and THB 3 per minute (D4). One alarm per item per landmark.
+Cost model (decision log D4-D7, Fahrenkrog-Petersen et al. 2022): an intervention costs 10 staff minutes and prevents a slow outcome with probability 0.5; a slow item nobody chased costs 30 minutes; a false alarm costs 0 extra. Money: EUR 0.45 and THB 3 per minute (D4). One alarm per item per landmark.
 
 "Slow" = unpaid and not deleted on the category's P75 day (B4); P75 relearned on each fold's train. Items deleted before P75 have no label and are left out. Rules = worklist rule a or b (D1) first fired in a daily snapshot before the P75 day (rule d fires after P90, too late to prevent anything).
 

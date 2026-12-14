@@ -20,7 +20,7 @@ from p2p.rules.worklist import RULE_COLUMNS, build_worklist
 from p2p.transform.cases import THRESHOLD_COLUMNS
 from p2p.transform.run import EVENTS_PARQUET
 
-# The alarm backtests start at fold 2's cutoff (DECISIONS C1): items created before it are
+# The alarm backtests start at fold 2's cutoff (decision log C1): items created before it are
 # never scored, so their snapshots are skipped.
 CREATED_FROM = pd.Timestamp("2018-05-19T00:00:00Z")
 THRESHOLDS_PARQUET = Path("data/processed/marts/slow_thresholds.parquet")

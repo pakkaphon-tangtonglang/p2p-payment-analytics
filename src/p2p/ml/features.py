@@ -1,4 +1,4 @@
-"""Landmark features (PLAN "DS: Features", DECISIONS C3 and C5).
+"""Landmark features (PLAN "DS: Features", decision log C3 and C5).
 
 One row per item that reached the landmark in the events given. Every feature uses only
 events at or before the landmark event, ordered by (timestamp, event_seq) (B9 2.6):
@@ -72,7 +72,7 @@ def check_allowed(columns: list[str], landmark: str) -> None:
     """C3: a model input outside the landmark's allowlist is an error, not a warning."""
     extra = sorted(set(columns) - set(ALLOWED_FEATURES[landmark]))
     if extra:
-        msg = f"features not allowed at {landmark} (DECISIONS C3/C5): {extra}"
+        msg = f"features not allowed at {landmark} (decision log C3/C5): {extra}"
         raise ValueError(msg)
 
 

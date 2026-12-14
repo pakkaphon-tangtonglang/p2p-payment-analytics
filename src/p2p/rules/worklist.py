@@ -1,4 +1,4 @@
-"""Deterministic worklist rules a, b, d for a snapshot "today = as_of" (DECISIONS D1).
+"""Deterministic worklist rules a, b, d for a snapshot "today = as_of" (decision log D1).
 
 Each hit names an action and an owner. Rule c (IR value vs PO value) was dropped (D1).
 """

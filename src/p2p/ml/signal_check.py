@@ -1,6 +1,6 @@
-"""Signal check (PLAN "Signal check", DECISIONS C1/C2): can 3 features beat Kaplan-Meier at all?
+"""Signal check (PLAN "Signal check", decision log C1/C2): can 3 features beat Kaplan-Meier at all?
 
-Rules locked in DECISIONS C1 before any result was seen:
+Rules locked in decision log C1 before any result was seen:
 - only data before T; every set is censored at its own cutoff, so nothing touches the main test
 - folds: train = POs whose first item was created before the fold cutoff (censored there);
   validation = POs created from the cutoff to T (followed up to T)
@@ -10,7 +10,7 @@ Rules locked in DECISIONS C1 before any result was seen:
 - pass = C gain >= 0.03 and MAE gain >= 10% and both CI lower bounds > 0, in folds 2 and 3
 - leakage alarm: C > 0.90 or MAE gain > 60%; permuting train outcomes must erase the gain
 
-Amended after the first run (DECISIONS C1, 2026-12-09; the report keeps both readings):
+Amended after the first run (decision log C1, 2026-12-09; the report keeps both readings):
 - MAE-PO is scored up to day 90 (B10: the model answers only up to day 90, no median past
   it). Unclipped, the pseudo-observations of censored items are extrapolated far past the
   train follow-up and the score measures that extrapolation, not the model.
@@ -18,7 +18,7 @@ Amended after the first run (DECISIONS C1, 2026-12-09; the report keeps both rea
   observed gain must beat every null refit, p = (1 + #null >= observed) / (1 + B) <= 0.05.
   A mean of a few refits is too noisy for C, which is scale-free: a null coefficient of any
   size ranks the validation set fully, by a real feature, in a random direction.
-- deleted POs: Fine-Gray style, unpaid at risk until the set's cutoff (DECISIONS B3 rev. 1.2)
+- deleted POs: Fine-Gray style, unpaid at risk until the set's cutoff (decision log B3 rev. 1.2)
 """
 
 from dataclasses import dataclass
@@ -52,7 +52,7 @@ FOLD_CUTOFFS = {
     3: pd.Timestamp("2018-07-27T00:00:00Z"),
 }
 DECIDING_FOLDS = (2, 3)
-LOG_START = pd.Timestamp("2018-01-01T00:00:00Z")  # first Create in the log (DECISIONS B6)
+LOG_START = pd.Timestamp("2018-01-01T00:00:00Z")  # first Create in the log (decision log B6)
 TAU_DAYS = 60.0
 C_GAIN_MIN = 0.03
 MAE_GAIN_MIN = 0.10

@@ -1,7 +1,7 @@
 -- 09_deviations: case attributes and the deviation table per category (PLAN DA 3).
 -- Inputs: raw_events, cases, case_compliance, case_flags, case_slow (sql/02-05).
 -- Output: tables case_attributes, deviation_summary.
--- Spec: DECISIONS B4, B5, B10, D3 · glossary "Compliant", "ช้ากว่าปกติ", "ลบแล้วจ่าย", "นิ่ง"
+-- Spec: decision log B4, B5, B10, D3 · glossary "Compliant", "ช้ากว่าปกติ", "ลบแล้วจ่าย", "นิ่ง"
 --   case_attributes: vendor, spend area, document type (constant within a case in this log) and
 --     the net worth of the first Create (EUR, scaled by the data owner: shares only, not money).
 --   Compliance is judged on complete cases only (B5); the share still open is reported next to it.

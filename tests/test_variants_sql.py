@@ -1,4 +1,4 @@
-"""Variants (sql/07, DECISIONS B12): path per case, frequency ranking, 80% coverage."""
+"""Variants (sql/07, decision log B12): path per case, frequency ranking, 80% coverage."""
 
 from pathlib import Path
 

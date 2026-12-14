@@ -1,4 +1,4 @@
-"""Signal check (DECISIONS C1): metric code matches the reference libraries, no data from
+"""Signal check (decision log C1): metric code matches the reference libraries, no data from
 after T or from the future of an item reaches a feature, and the split keeps POs whole."""
 
 from pathlib import Path

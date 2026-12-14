@@ -1,7 +1,7 @@
 -- 10_rework: how often items are reworked and who concentrates it (PLAN DA 4).
 -- Inputs: core_events, cases, case_attributes (sql/09_deviations.sql).
 -- Output: tables case_rework, rework_by_dimension, rework_pareto.
--- Spec: DECISIONS B13 · glossary "Rework"
+-- Spec: decision log B13 · glossary "Rework"
 --   rework event = Change Price, Change Quantity, Cancel Goods Receipt, Cancel Invoice Receipt,
 --     Cancel Subsequent Invoice: a record is entered again or corrected. Other changes
 --     (approval, delivery indicator, storage location, currency, ...) are not counted.

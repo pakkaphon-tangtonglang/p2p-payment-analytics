@@ -20,6 +20,7 @@ from p2p.ml.policy_extras import (
     decision_map,
     rules_pay_from,
     stage_durations,
+    top_vendors,
     value_scenarios,
     vendor_concentration,
     vendor_persistence,
@@ -80,6 +81,9 @@ def main() -> None:
     # vendors: L0 holds every eligible item once, at its Create
     l0 = next(s for s in sets if s.landmark == "L0")
     concentration = vendor_concentration(l0.vendor, l0.slow)
+    creates = events.loc[events["activity"] == "Create Purchase Order Item"]
+    area = creates.drop_duplicates("case_id").set_index("case_id")["spend_area"].fillna("")
+    leaders = top_vendors(l0.vendor, l0.slow, l0.case_id.map(area).fillna(""))
     before = slow_before_cutoff(events, FOLD_CUTOFFS[REPORT_FOLD])
     persistence = vendor_persistence(before, l0.vendor, l0.slow, base)
     stages = stage_durations(events, l0.case_id)
@@ -96,6 +100,7 @@ def main() -> None:
         concentration,
         persistence,
         stages,
+        leaders,
         models,
         n_vendors=int(l0.vendor.nunique()),
         n_slow=int(l0.slow.sum()),
@@ -110,6 +115,7 @@ def write_report(
     concentration: pd.DataFrame,
     persistence: pd.DataFrame,
     stages: pd.DataFrame,
+    leaders: pd.DataFrame,
     models: dict[str, str],
     n_vendors: int,
     n_slow: int,
@@ -169,6 +175,10 @@ def write_report(
         "### Concentration in the same period (descriptive: vendors ranked on fold 3 itself)",
         "",
         markdown_table(concentration),
+        "",
+        "### The five vendors with the most slow items (their usual spend area, own slow share)",
+        "",
+        markdown_table(leaders),
         "",
         "### Do the slowest vendors stay slow? (ranked before the fold cutoff, counted after)",
         "",

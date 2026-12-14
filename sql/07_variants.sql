@@ -1,7 +1,7 @@
 -- 07_variants: the activity path of each case and how often each path occurs (PLAN DA 1).
 -- Inputs: tables core_events and cases (sql/02_cases.sql).
 -- Output: tables case_variants, variant_counts, variant_coverage.
--- Spec: DECISIONS B12, glossary "Variant"
+-- Spec: decision log B12, glossary "Variant"
 --   exact (main) = every activity of the case in (timestamp, file order) (D-B9 2.6), repeats
 --     kept, "Vendor creates ..." left out as in core_events (D-B6).
 --   collapsed (secondary) = exact with runs of the same activity counted once; a repeat that is

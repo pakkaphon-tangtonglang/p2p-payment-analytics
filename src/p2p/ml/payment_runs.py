@@ -33,6 +33,7 @@ WINDOW = pd.Timedelta(days=7)
 GR = "Record Goods Receipt"
 IR = "Record Invoice Receipt"
 DELETE = "Delete Purchase Order Item"
+REACTIVATE = "Reactivate Purchase Order Item"
 CREATE = "Create Purchase Order Item"
 TERMS_SMOOTHING = 20.0  # pseudo-items of the overall mean, as the GR-lag feature
 MAX_WEEKS_SINCE_IR = 12  # baseline cells: 12+ weeks share one cell
@@ -59,14 +60,14 @@ def wednesdays(first: pd.Timestamp, last: pd.Timestamp) -> list[pd.Timestamp]:
 
 
 def first_times(events: pd.DataFrame) -> pd.DataFrame:
-    """One row per case: first GR, IR and delete timestamps (NaT when none) and the static
-    attributes of the first Create."""
-    wanted = events.loc[events["activity"].isin([GR, IR, DELETE])]
+    """One row per case: first GR and IR timestamps (NaT when none) and the static attributes
+    of the first Create. Deletes are not final (D-B3): see delete_marks."""
+    wanted = events.loc[events["activity"].isin([GR, IR])]
     first = wanted.groupby(["case_id", "activity"])["timestamp"].min().reset_index()
     wide = first.pivot_table(
         index="case_id", columns="activity", values="timestamp", aggfunc="first"
-    ).reindex(columns=[GR, IR, DELETE])
-    wide.columns = ["gr_ts", "ir_ts", "delete_ts"]
+    ).reindex(columns=[GR, IR])
+    wide.columns = ["gr_ts", "ir_ts"]
     creates = events.loc[events["activity"] == CREATE].sort_values(["timestamp", "event_seq"])
     static = creates.drop_duplicates("case_id").set_index("case_id")
     attributes = pd.DataFrame(
@@ -79,7 +80,7 @@ def first_times(events: pd.DataFrame) -> pd.DataFrame:
         }
     )
     out = attributes.join(wide, how="left")
-    for column in ("gr_ts", "ir_ts", "delete_ts"):
+    for column in ("gr_ts", "ir_ts"):
         out[column] = out[column].astype(TIMESTAMP_DTYPE)
     return out.rename_axis("case_id").reset_index()
 
@@ -163,19 +164,36 @@ def _days(later: pd.Timestamp, earlier: pd.Series) -> pd.Series:
     return (later - earlier).dt.total_seconds() / SECONDS_PER_DAY
 
 
+def delete_marks(events: pd.DataFrame) -> pd.DataFrame:
+    """case_id, timestamp, event_seq, is_delete for every Delete and Reactivate, in log order."""
+    marks = events.loc[events["activity"].isin([DELETE, REACTIVATE])]
+    out = marks[["case_id", "timestamp", "event_seq"]].copy()
+    out["is_delete"] = (marks["activity"] == DELETE).to_numpy()
+    return out.sort_values(["case_id", "timestamp", "event_seq"]).reset_index(drop=True)
+
+
+def deleted_before(marks: pd.DataFrame, snapshot: pd.Timestamp) -> set[str]:
+    """Cases deleted at `snapshot`: their latest Delete/Reactivate before it is a Delete (D-B3:
+    a delete is a flag that can be undone, and 319 items were reactivated)."""
+    known = marks.loc[marks["timestamp"] < snapshot]
+    latest = known.drop_duplicates("case_id", keep="last")
+    return set(latest.loc[latest["is_delete"], "case_id"].astype(str))
+
+
 def snapshot_rows(
     snapshot: pd.Timestamp,
     paid: pd.DataFrame,
     items: pd.DataFrame,
     history: pd.DataFrame,
     prior: float,
+    marks: pd.DataFrame,
 ) -> pd.DataFrame:
     """Open items at `snapshot`, their features (known before it) and the 7-day label."""
     frame = paid.merge(items, on="case_id", how="inner", validate="one_to_one")
     open_now = (
         (frame["create_ts"] < snapshot)
         & ~(frame["paid_ts"] < snapshot)
-        & ~(frame["delete_ts"] < snapshot)
+        & ~frame["case_id"].isin(deleted_before(marks, snapshot))
     )
     rows = frame.loc[open_now].reset_index(drop=True)
     has_gr = rows["gr_ts"] < snapshot

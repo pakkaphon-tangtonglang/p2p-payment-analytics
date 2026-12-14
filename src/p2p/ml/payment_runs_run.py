@@ -19,6 +19,7 @@ from p2p.ml.payment_runs import (
     CATEGORICAL,
     WINDOW,
     as_model_input,
+    delete_marks,
     first_times,
     fit_state_baseline,
     paid_times,
@@ -60,7 +61,8 @@ def build(
     items = first_times(events)
     paid = paid_times(_three_way(outcomes))
     history = terms_history(items, paid)
-    frames = [snapshot_rows(s, paid, items, history, prior) for s in snapshots]
+    marks = delete_marks(events)
+    frames = [snapshot_rows(s, paid, items, history, prior, marks) for s in snapshots]
     return pd.concat(frames, ignore_index=True)
 
 
@@ -198,10 +200,9 @@ def write_report(
     lines = [
         "# Payment runs: will an open item be paid in this week's run?",
         "",
-        "Payments come in runs (about 75% of Clear Invoice events on a Thursday over the log,"
-        " Friday took 44-83% of them in September, October, December and January; together"
-        " Thursday and Friday hold over 95% in 11 of 13 months; about 90% fall on some 33 run"
-        " days in 2018)."
+        "Payments come in weekly runs, mostly on a Thursday and in some months on a Friday"
+        " (the per-month weekday shares are computed in sql/08_throughput.sql and shown in"
+        " reports/da.md; they are not repeated here so they cannot go stale)."
         " Every Wednesday 00:00 UTC each open 3-way item (created,"
         " not paid, not deleted) gets P(paid in the next 7 days) from what is known at that"
         " moment.",

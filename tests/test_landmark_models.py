@@ -1,4 +1,4 @@
-"""Landmark models (DECISIONS C2, C4, C6, B10): encoding learned on train only, the C6
+"""Landmark models (decision log C2, C4, C6, B10): encoding learned on train only, the C6
 selection rule, scoring, and the AFT adapter."""
 
 import numpy as np
@@ -262,11 +262,28 @@ def test_auc_brier_reward_a_good_score() -> None:
     times = np.array([30.0, 60.0])
     good = np.column_stack([np.exp(-t / 30.0), np.exp(-t / 60.0)])  # sooner -> higher
     flat = np.full((800, 2), 0.5)
-    sharp = auc_and_brier(t, event, t, event, good, times)
-    blunt = auc_and_brier(t, event, t, event, flat, times)
+    sharp = auc_and_brier(t, event, good, times)
+    blunt = auc_and_brier(t, event, flat, times)
     assert np.all(sharp.auc > 0.9)
     np.testing.assert_allclose(blunt.auc, 0.5)
     assert np.all(blunt.brier > 0.2)
+
+
+def test_brier_weights_censoring_of_the_scored_set() -> None:
+    """A test set followed for a short time is heavily censored late. The true survival curve
+    must score about S(1 - S): the inverse weights must come from this set's censoring. With
+    the censoring of a long-followed train set the weights were too small (re-audit B1)."""
+    rng = np.random.default_rng(11)
+    n = 40_000
+    paid = rng.exponential(40.0, n)
+    follow_up = rng.uniform(0.0, 100.0, n)  # like the test period: short, so late censoring
+    t = np.minimum(paid, follow_up)
+    event = paid <= follow_up
+    times = np.array([30.0, 60.0])
+    truth = np.exp(-times / 40.0)
+    p_paid = np.tile(1.0 - truth, (n, 1))
+    metrics = auc_and_brier(t, event, p_paid, times)
+    np.testing.assert_allclose(metrics.brier, truth * (1.0 - truth), atol=0.01)
 
 
 def test_every_pair_runs_from_the_simpler_model() -> None:
@@ -319,6 +336,6 @@ def test_time_metrics_skip_horizons_past_the_shortest_category() -> None:
     frame.loc[frame.index[0], "t"] = 150.0
     p_paid = np.column_stack([1 - np.exp(-h / 30.0) * np.ones(n) for h in lm.HORIZONS])
     prediction = lm.SurvivalPrediction(p_paid, np.full(n, 20.0))
-    out = lm.time_metrics(frame, frame, prediction)
+    out = lm.time_metrics(frame, prediction)
     assert np.isnan(out["auc_90"]) and np.isnan(out["brier_90"])  # category b stops at day 79
     assert not np.isnan(out["auc_60"])

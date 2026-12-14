@@ -4,7 +4,7 @@
 --         observed_until TIMESTAMPTZ: NULL = the log's own end; set = a view as of that moment,
 --         where raw_events must already hold only what was known before it).
 -- Outputs: table core_events (system events in order, cancels matched) and table cases.
--- Spec: DECISIONS B1-B3, B6, B9 · executable spec: tests/fixtures/golden_*.csv
+-- Spec: decision log B1-B3, B6, B9 · executable spec: tests/fixtures/golden_*.csv
 -- Time unit: t_days = seconds since the case's Create / 86400, UTC, not rounded (D-B9 2.1).
 
 SET TimeZone = 'UTC';

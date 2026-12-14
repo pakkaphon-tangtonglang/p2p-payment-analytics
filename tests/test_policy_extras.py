@@ -115,12 +115,39 @@ def test_stage_durations_by_spend_area() -> None:
         ("b", "Record Goods Receipt", "2018-01-03", "Sales"),
         ("c", "Create Purchase Order Item", "2018-01-01", "Sales"),  # not in case_ids
         ("c", "Record Goods Receipt", "2018-02-01", "Sales"),
+        # d: the first CI clears a cancelled invoice (D-B11), the payment comes 80 days after IR
+        ("d", "Create Purchase Order Item", "2018-01-01", "Packaging"),
+        ("d", "Record Goods Receipt", "2018-01-11", "Packaging"),
+        ("d", "Record Invoice Receipt", "2018-01-13", "Packaging"),
+        ("d", "Cancel Invoice Receipt", "2018-01-20", "Packaging"),
+        ("d", "Clear Invoice", "2018-01-21", "Packaging"),
+        ("d", "Record Invoice Receipt", "2018-02-01", "Packaging"),
+        ("d", "Clear Invoice", "2018-04-03", "Packaging"),
     ]
     events = pd.DataFrame(rows, columns=["case_id", "activity", "timestamp", "spend_area"])
     events["timestamp"] = pd.to_datetime(events["timestamp"], utc=True)
     events["event_seq"] = np.arange(len(events))
-    table = px.stage_durations(events, pd.Series(["a", "b"])).set_index("spend_area")
+    events["purchasing_document"] = events["case_id"]
+    events["item_category"] = "3-way match, invoice before GR"
+    events["item_type"] = "Standard"
+    events["vendor"] = "v1"
+    events["document_type"] = "Standard PO"
+    events["company"] = "c1"
+    events["resource"] = "r"
+    events["net_worth_eur"] = 100.0
+    table = px.stage_durations(events, pd.Series(["a", "b", "d"])).set_index("spend_area")
     assert table.loc["Packaging", "create_to_gr"] == pytest.approx(10.0)
-    assert table.loc["Packaging", "ir_to_payment"] == pytest.approx(60.0)
+    # a: 60 days; d: 80 days from its first IR, not 8 to the reversal clearing
+    assert table.loc["Packaging", "ir_to_payment"] == pytest.approx(70.0)
     assert table.loc["Sales", "create_to_gr"] == pytest.approx(2.0)  # c is left out
     assert np.isnan(table.loc["Sales", "gr_to_ir"])
+
+
+def test_top_vendors_show_area_and_own_slow_share() -> None:
+    vendor = pd.Series(["a", "a", "a", "b", "b", "c"])
+    slow = np.array([True, True, False, True, False, False])
+    area = pd.Series(["Packaging", "Packaging", "Sales", "Sales", "Sales", "Sales"])
+    table = px.top_vendors(vendor, slow, area, k=2)
+    assert table["vendor"].tolist() == ["a", "b"]
+    assert table["spend_area"].tolist() == ["Packaging", "Sales"]
+    assert table["slow_share"].tolist() == pytest.approx([2 / 3, 1 / 2])

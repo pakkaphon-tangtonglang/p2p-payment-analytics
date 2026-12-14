@@ -45,6 +45,10 @@ EVENTS = _events(
         ("paid_before", pr.CREATE, "2018-05-01", "v1"),
         ("deleted", pr.CREATE, "2018-05-01", "v1"),
         ("deleted", pr.DELETE, "2018-06-01", "v1"),
+        # deleted by mistake and reactivated before the snapshot: open again (D-B3)
+        ("undeleted", pr.CREATE, "2018-05-01", "v1"),
+        ("undeleted", pr.DELETE, "2018-05-03", "v1"),
+        ("undeleted", pr.REACTIVATE, "2018-05-04", "v1"),
         ("in_run", pr.CREATE, "2018-05-02", "v1"),
         ("in_run", pr.IR, "2018-05-10", "v1"),
         ("future", pr.CREATE, "2018-06-07", "v1"),
@@ -55,17 +59,21 @@ PAID = _paid(
         ("open", "2018-05-01", None),
         ("paid_before", "2018-05-01", "2018-05-31"),
         ("deleted", "2018-05-01", None),
+        ("undeleted", "2018-05-01", None),
         ("in_run", "2018-05-02", "2018-06-07 12:00"),
         ("future", "2018-06-07", None),
     ]
 )
 
+MARKS = pr.delete_marks(EVENTS)
+
 
 def test_snapshot_keeps_open_items_and_cuts_their_history() -> None:
     items = pr.first_times(EVENTS)
-    rows = pr.snapshot_rows(SNAP, PAID, items, pr.terms_history(items, PAID), 1.0)
+    rows = pr.snapshot_rows(SNAP, PAID, items, pr.terms_history(items, PAID), 1.0, MARKS)
     by_case = rows.set_index("case_id")
-    assert sorted(by_case.index) == ["in_run", "open"]  # paid / deleted before, not yet created
+    # paid / deleted before, not yet created are out; a delete undone by a reactivate is not
+    assert sorted(by_case.index) == ["in_run", "open", "undeleted"]
     assert by_case.loc["open", "has_gr"] == 1.0
     assert by_case.loc["open", "has_ir"] == 0.0  # IR at 00:00 of the snapshot is not before it
     assert np.isnan(by_case.loc["open", "days_since_ir"])
@@ -78,7 +86,7 @@ def test_label_window_is_seven_days() -> None:
     items = pr.first_times(EVENTS)
     paid = PAID.copy()
     paid.loc[paid["case_id"] == "in_run", "paid_ts"] = SNAP + pd.Timedelta(days=7)
-    rows = pr.snapshot_rows(SNAP, paid, items, pr.terms_history(items, paid), 1.0)
+    rows = pr.snapshot_rows(SNAP, paid, items, pr.terms_history(items, paid), 1.0, MARKS)
     assert not rows.set_index("case_id").loc["in_run", "paid_this_run"]  # next week's run
 
 

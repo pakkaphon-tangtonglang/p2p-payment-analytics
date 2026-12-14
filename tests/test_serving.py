@@ -121,6 +121,14 @@ def test_weibull_weekday_dummy() -> None:
     assert monday.median_days == 25.0  # 30 sqrt(ln 2) = 24.98
 
 
+def test_a_level_the_item_does_not_have_is_not_a_reason() -> None:
+    # "ir_weekday=3: 0" read as "not a Thursday" was a confusing reason (re-audit B13)
+    monday = predict(state(landmark="L2", ir_weekday=0), fake_bundle())
+    assert [r.feature for r in monday.reasons] == []
+    thursday = predict(state(landmark="L2", ir_weekday=3), fake_bundle())
+    assert [(r.feature, r.value) for r in thursday.reasons] == [("ir_weekday=3", 1.0)]
+
+
 def test_past_the_slow_day_is_slow_for_sure() -> None:
     old = state(landmark="L1", days_create_to_landmark=120.0, days_create_to_gr=120.0)
     result = predict(old, fake_bundle())
@@ -133,7 +141,6 @@ def test_past_the_slow_day_is_slow_for_sure() -> None:
     [
         ({"days_ir_without_gr_today": 7.0}, []),  # strict '>' as in sql/06
         ({"days_ir_without_gr_today": 7.5}, ["a"]),
-        ({"days_ir_without_gr_today": 30.0, "item_category": AFTER_GR}, []),  # a: before-GR only
         ({"days_gr_with_block_today": 8.0}, ["b"]),
         ({"days_open_today": 135.0}, ["d"]),  # before-GR P90 = 134
         ({"days_open_today": 135.0, "item_category": AFTER_GR}, []),  # after-GR P90 = 180
@@ -168,6 +175,15 @@ def test_worklist_rules(changes: dict[str, object], expected: list[str]) -> None
         {"days_create_to_gr_typo": 3.0},  # a misspelt field must not be dropped silently
         {"vendor": "v" * 1000},
         {"ir_weekday": 3},  # L0: no invoice yet
+        # L1: the weekday is an L2 input, it would be ignored silently
+        {
+            "landmark": "L1",
+            "days_create_to_landmark": 5.0,
+            "days_create_to_gr": 5.0,
+            "ir_weekday": 3,
+        },
+        # rules a and b are for invoice-before-GR items only
+        {"item_category": AFTER_GR, "days_gr_with_block_today": 9.0},
         # the GR is there, so "invoice without GR" (rule a) cannot be true today
         {
             "landmark": "L1",

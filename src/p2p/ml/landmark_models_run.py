@@ -116,11 +116,12 @@ def write_report(
     lines = [
         "# Landmark models: KM vs Cox (Fine-Gray) vs AFT",
         "",
-        "Rules locked before the results (DECISIONS C4, C6): one model per landmark, 3-way"
+        "Rules locked before the results (decision log C4, C6): one model per landmark, 3-way"
         " categories only (2-way keeps Kaplan-Meier, C2). A model replaces the current choice"
         " only when the 95% PO-bootstrap CI of both gains (Uno's C and MAE-PO clipped at day"
         f" {MAE_HORIZON:.0f}) is above 0 in folds {', '.join(map(str, SELECTION_FOLDS))};"
-        " order KM -> Cox -> AFT, so the simpler model wins a tie. Folds use tau ="
+        " order KM -> Cox -> AFT -> xgbse (the ML challenger), so the simpler model wins a"
+        " tie. Folds use tau ="
         f" {FOLD_TAU:.0f} days and data before T = {SPLIT_CUTOFF.date()} only;"
         f" {N_BOOTSTRAP} bootstrap draws.",
         "",

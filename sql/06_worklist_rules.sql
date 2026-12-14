@@ -4,7 +4,7 @@
 --         as_of only, censored at as_of), run_params.observed_until = as_of, and thresholds
 --         (item_category, p75_days, p90_days; a category without a row has no rule d).
 -- Output: table worklist (case_id, rule_a, rule_b, rule_d), one row per case in the snapshot.
--- Spec: DECISIONS D1, B4 · executable spec: tests/fixtures/golden_worklist.csv
+-- Spec: decision log D1, B4 · executable spec: tests/fixtures/golden_worklist.csv
 -- Open at as_of = payment model, no payment CI (D-B11), not in deleted status.
 -- Active GR/IR = not removed by a cancel inside the snapshot (D-B9 2.3).
 -- Gaps compare whole seconds so that a boundary of exactly 7 days is exact; all strict (>).

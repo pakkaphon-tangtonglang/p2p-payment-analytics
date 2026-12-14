@@ -30,11 +30,21 @@ from p2p.ml.landmark_models import (
 FloatArray = npt.NDArray[np.float64]
 IntArray = npt.NDArray[np.int64]
 
-FIRST_COHORT = pd.Timestamp("2018-04-01T00:00:00Z")
+# the first month start whose history reaches a P75 (re-audit B2): before 2018-05-01 no item
+# category is followed long enough, so there are no slow labels and no vendor slow rate
+FIRST_COHORT = pd.Timestamp("2018-05-01T00:00:00Z")
 LAST_COHORT = pd.Timestamp("2018-09-01T00:00:00Z")  # its month ends before T (2018-10-11)
 WINDOW_MONTHS = 3
 COHORT_TAU = 30.0
 STRATEGIES = ("fixed", "monthly, all history", f"monthly, last {WINDOW_MONTHS} months")
+
+
+def require_thresholds(thresholds: pd.DataFrame, cutoff: pd.Timestamp) -> None:
+    """A model trained without P75 thresholds has no vendor slow rate (the encoder drops the
+    constant column), so comparing it with models that have one would not be about retraining."""
+    if thresholds.empty:
+        msg = f"no P75 threshold from data before {cutoff.date()}: start the cohorts later"
+        raise ValueError(msg)
 
 
 def month_starts(first: pd.Timestamp, last: pd.Timestamp) -> list[pd.Timestamp]:

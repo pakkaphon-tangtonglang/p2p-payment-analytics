@@ -112,6 +112,16 @@ Scenario: a slow item also loses `rate` of its value (rates 0.0%, 0.5%, 1.0%, 2.
 | 50 | 0.050 | 17286 | 9312 | 0.820 |
 | 100 | 0.100 | 22748 | 10212 | 0.899 |
 
+### The five vendors with the most slow items (their usual spend area, own slow share)
+
+| vendor | spend_area | items | slow_items | slow_share |
+|---|---|---|---|---|
+| vendorID_0136 | Packaging | 2130 | 2000 | 0.939 |
+| vendorID_0120 | Packaging | 2153 | 1466 | 0.681 |
+| vendorID_0197 | Trading & End Products | 883 | 883 | 1.000 |
+| vendorID_0103 | Packaging | 1214 | 871 | 0.717 |
+| vendorID_0182 | Packaging | 889 | 564 | 0.634 |
+
 ### Do the slowest vendors stay slow? (ranked before the fold cutoff, counted after)
 
 `breakeven_minutes_per_vendor` = e * S * slow items after / k: one action for a vendor's items (a review of its payment terms or of how its invoices are handled) pays if it costs less than this per vendor, assuming it prevents the same share of slow items as an item check.
@@ -130,9 +140,9 @@ Read this before choosing the action. If the slow vendors lose their time betwee
 
 | spend_area | items | create_to_gr | gr_to_ir | ir_to_payment |
 |---|---|---|---|---|
-| Packaging | 15917 | 14.035 | 7.019 | 76.333 |
-| Sales | 10250 | 5.252 | 18.863 | 27.238 |
-| Trading & End Products | 3627 | 6.374 | 22.797 | 23.822 |
-| Additives | 2353 | 16.960 | 22.177 | 46.536 |
-| CAPEX & SOCS | 1020 | 4.079 | 3.840 | 20.078 |
+| Packaging | 15917 | 14.035 | 7.019 | 76.375 |
+| Sales | 10250 | 5.252 | 18.863 | 27.762 |
+| Trading & End Products | 3627 | 6.374 | 22.797 | 24.007 |
+| Additives | 2353 | 16.960 | 22.177 | 46.569 |
+| CAPEX & SOCS | 1020 | 4.079 | 3.840 | 20.099 |
 | Logistics | 641 | 0.000 | 24.643 | 36.967 |

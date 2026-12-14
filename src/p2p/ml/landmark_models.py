@@ -1,4 +1,4 @@
-"""Landmark models (PLAN "DS", DECISIONS C2, C4, C6, B10): Kaplan-Meier vs Cox vs AFT.
+"""Landmark models (PLAN "DS", decision log C2, C4, C6, B10): Kaplan-Meier vs Cox vs AFT.
 
 - One model per landmark (L0 Create, L1 first GR, L2 first IR), 3-way categories only (C2);
   2-way keeps Kaplan-Meier.
@@ -629,17 +629,13 @@ TEST_METRIC_COLUMNS = [
 ]
 
 
-def time_metrics(
-    train: pd.DataFrame, test: pd.DataFrame, prediction: SurvivalPrediction
-) -> dict[str, float]:
+def time_metrics(test: pd.DataFrame, prediction: SurvivalPrediction) -> dict[str, float]:
     """AUC/Brier at each horizon inside the follow-up of every test category (else NaN):
     a category followed 79 days cannot score day 90."""
     test_time = test["t"].to_numpy(dtype=float)
     usable = float(test.groupby("item_category")["t"].max().min()) > HORIZONS
     out = {f"{kind}_{int(h)}": float("nan") for kind in ("auc", "brier") for h in HORIZONS}
     metrics = auc_and_brier(
-        train["t"].to_numpy(dtype=float),
-        train["event"].to_numpy(dtype=bool),
         test_time,
         test["event"].to_numpy(dtype=bool),
         prediction.p_paid[:, usable],
@@ -710,7 +706,7 @@ def run_test(events: pd.DataFrame, selected: dict[str, str]) -> MainTestResult:
                     "uno_c": c_index,
                     "mae_po": mae,
                     "within_7_paid": within_days_share(ref, prediction),
-                    **time_metrics(data.train, data.evaluate, prediction),
+                    **time_metrics(data.evaluate, prediction),
                 }
             )
     return MainTestResult(

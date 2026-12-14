@@ -77,14 +77,14 @@ def write_report(
     lines = [
         "# Signal check",
         "",
-        f"Data before T = {SPLIT_CUTOFF.date()} only. Rules locked in DECISIONS C1: pass ="
+        f"Data before T = {SPLIT_CUTOFF.date()} only. Rules locked in decision log C1: pass ="
         f" C gain >= {C_GAIN_MIN} and MAE-PO gain >= {MAE_GAIN_MIN:.0%}, both 95% CI lower"
         f" bounds > 0, in folds {', '.join(map(str, DECIDING_FOLDS))}; Uno C at tau ="
         f" {TAU_DAYS:.0f} days.",
         "",
         "Changed after the first run (which failed every landmark on the unclipped MAE-PO and"
         " a mean-of-5 permutation rule): MAE-PO is scored up to day"
-        f" {MAE_HORIZON:.0f} (DECISIONS B10: the model answers only up to day 90), and the"
+        f" {MAE_HORIZON:.0f} (decision log B10: the model answers only up to day 90), and the"
         f" permutation rule is a test: p <= {PERMUTATION_ALPHA} over {N_PERMUTATIONS} null"
         " refits (Ojala & Garriga 2010). The unclipped reading stays in `mae_gain_unclipped`.",
         "",
@@ -114,7 +114,7 @@ def write_report(
         " (`perm_mae_gain_max`). The MAE gain is the main evidence of signal.",
         f"- With {N_PERMUTATIONS} refits p cannot go below 0.05, so `perm_p_* = 0.050` means"
         " the real fit beat every null refit, not how far. See signal_check_sensitivity.md"
-        " (report only; the verdict stays as locked in DECISIONS C1).",
+        " (report only; the verdict stays as locked in decision log C1).",
         "- A failing landmark is a result too: there the 3 features add little to the"
         " per-category Kaplan-Meier curve.",
         "",
@@ -138,7 +138,7 @@ def write_sensitivity(row: dict[str, object], path: Path) -> None:
         "",
         f"Fold {fold} {landmark} again with {SENSITIVITY_PERMUTATIONS} null refits instead of"
         f" {N_PERMUTATIONS}. The verdict in signal_check.md stays on the locked {N_PERMUTATIONS}"
-        " refits (DECISIONS C1); this only shows how precise its p was.",
+        " refits (decision log C1); this only shows how precise its p was.",
         "",
         markdown_table(table),
         "",

@@ -1,8 +1,8 @@
 # Signal check
 
-Data before T = 2018-10-11 only. Rules locked in DECISIONS C1: pass = C gain >= 0.03 and MAE-PO gain >= 10%, both 95% CI lower bounds > 0, in folds 2, 3; Uno C at tau = 60 days.
+Data before T = 2018-10-11 only. Rules locked in decision log C1: pass = C gain >= 0.03 and MAE-PO gain >= 10%, both 95% CI lower bounds > 0, in folds 2, 3; Uno C at tau = 60 days.
 
-Changed after the first run (which failed every landmark on the unclipped MAE-PO and a mean-of-5 permutation rule): MAE-PO is scored up to day 90 (DECISIONS B10: the model answers only up to day 90), and the permutation rule is a test: p <= 0.05 over 19 null refits (Ojala & Garriga 2010). The unclipped reading stays in `mae_gain_unclipped`.
+Changed after the first run (which failed every landmark on the unclipped MAE-PO and a mean-of-5 permutation rule): MAE-PO is scored up to day 90 (decision log B10: the model answers only up to day 90), and the permutation rule is a test: p <= 0.05 over 19 null refits (Ojala & Garriga 2010). The unclipped reading stays in `mae_gain_unclipped`.
 
 ## Verdict
 
@@ -30,7 +30,7 @@ Columns after `passes` explain the result and do not change the verdict: `perm_*
 ## How to read it
 
 - The permutation test of C has little power here. C only uses the order of the predictions, so a Cox refit on shuffled outcomes still ranks the validation set fully by the real features, in a random direction; when it picks the right direction it gets most of the real C gain (`perm_c_gain_max`). The MAE test has no such escape: a null refit with near-zero coefficients predicts close to Kaplan-Meier (`perm_mae_gain_max`). The MAE gain is the main evidence of signal.
-- With 19 refits p cannot go below 0.05, so `perm_p_* = 0.050` means the real fit beat every null refit, not how far. See signal_check_sensitivity.md (report only; the verdict stays as locked in DECISIONS C1).
+- With 19 refits p cannot go below 0.05, so `perm_p_* = 0.050` means the real fit beat every null refit, not how far. See signal_check_sensitivity.md (report only; the verdict stays as locked in decision log C1).
 - A failing landmark is a result too: there the 3 features add little to the per-category Kaplan-Meier curve.
 
 ## Variance in log(1 + days to first payment) explained per factor (paid, before T)

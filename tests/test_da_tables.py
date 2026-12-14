@@ -121,3 +121,38 @@ def test_dfg_draws_only_edges_taken_by_enough_cases() -> None:
     graph = mermaid_dfg(waits, BEFORE_GR, n_cases=100)
     assert "GR" in graph
     assert "Change_Price" not in graph  # 4% < 5%
+
+
+def test_value_shares_use_the_first_create_value_clipped_at_zero() -> None:
+    """Value shares weight each case by its first Create's value (negative -> 0). The fixture
+    used 100 everywhere, so a wrong value join or a later event's value passed unseen."""
+    events = _golden_events()
+    cases = sorted(events["case_id"].unique())
+    first_value = {case: float(10 * (i + 1)) for i, case in enumerate(cases)}
+    first_value[cases[0]] = -50.0  # a negative value counts as 0
+    order = events.sort_values(["case_id", "timestamp", "event_seq"])
+    is_first_create = ~order.loc[
+        order["activity"] == "Create Purchase Order Item", "case_id"
+    ].duplicated()
+    first_create_rows = is_first_create[is_first_create].index
+    events["net_worth_eur"] = 9999.0  # every other event: must not be used
+    events.loc[first_create_rows, "net_worth_eur"] = events.loc[first_create_rows, "case_id"].map(
+        first_value
+    )
+    with duckdb.connect() as con:
+        build_da_tables(con, events, train_thresholds(events))
+        summary = read_da_tables(con)["deviation_summary"].set_index("item_category")
+        labels = con.sql(
+            "SELECT case_slow.case_id, case_slow.slow_p75, case_compliance.compliant "
+            "FROM case_slow JOIN case_compliance USING (case_id)"
+        ).df()
+    labels["value"] = labels["case_id"].map(first_value).clip(lower=0.0)
+    labelled = labels.loc[labels["slow_p75"].notna()]
+    expected_slow = labelled.loc[labelled["slow_p75"] == 1, "value"].sum() / labelled["value"].sum()
+    assert summary.loc["All", "value_eur"] == pytest.approx(labels["value"].sum())
+    assert summary.loc["All", "slow_value_share"] == pytest.approx(expected_slow)
+    judged = labels.loc[labels["compliant"].notna()]
+    expected_bad = (
+        judged.loc[~judged["compliant"].astype(bool), "value"].sum() / judged["value"].sum()
+    )
+    assert summary.loc["All", "not_compliant_value_share"] == pytest.approx(expected_bad)

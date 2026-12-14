@@ -11,11 +11,13 @@
    before the fold cutoff are still the slowest after it (a vendor-level action needs that).
 """
 
+import duckdb
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
 from p2p.ml.alarms import EUR_PER_MINUTE, AlarmSet, CostParams, analytic_threshold
+from p2p.transform.cases import SPLIT_CUTOFF, build_cases
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
@@ -187,6 +189,31 @@ def vendor_concentration(vendor: pd.Series, slow: BoolArray) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=CONCENTRATION_COLUMNS)
 
 
+TOP_VENDOR_COLUMNS = ["vendor", "spend_area", "items", "slow_items", "slow_share"]
+
+
+def _most_common(values: pd.Series) -> str:
+    return str(values.mode().iloc[0])
+
+
+def top_vendors(
+    vendor: pd.Series, slow: BoolArray, spend_area: pd.Series, k: int = 5
+) -> pd.DataFrame:
+    """The k vendors with the most slow items: their usual spend area and own slow share, the
+    evidence for "four are Packaging" and "two are slow on 9 in 10"."""
+    frame = pd.DataFrame(
+        {"vendor": vendor.to_numpy(), "slow": slow.astype(int), "area": spend_area.to_numpy()}
+    )
+    per_vendor = frame.groupby("vendor").agg(
+        spend_area=("area", _most_common),
+        items=("slow", "size"),
+        slow_items=("slow", "sum"),
+    )
+    per_vendor["slow_share"] = per_vendor["slow_items"] / per_vendor["items"]
+    top = per_vendor.sort_values(["slow_items", "items"], ascending=False).head(k)
+    return top.reset_index()[TOP_VENDOR_COLUMNS]
+
+
 PERSISTENCE_COLUMNS = [
     "top_k_before",
     "vendors_active_after",
@@ -227,22 +254,37 @@ def vendor_persistence(
     return pd.DataFrame(rows, columns=PERSISTENCE_COLUMNS)
 
 
+PAYMENT = "payment"  # the first Clear Invoice that is a payment (D-B11), from sql/02_cases.sql
 STAGES = (
     ("create_to_gr", "Create Purchase Order Item", "Record Goods Receipt"),
     ("gr_to_ir", "Record Goods Receipt", "Record Invoice Receipt"),
-    ("ir_to_payment", "Record Invoice Receipt", "Clear Invoice"),
+    ("ir_to_payment", "Record Invoice Receipt", PAYMENT),
 )
 TOP_SPEND_AREAS = 6
 
 
+def first_payments(events: pd.DataFrame) -> pd.Series:
+    """Per case, the time of the first Clear Invoice that is a payment: a CI that only clears a
+    reversed (cancelled) invoice is not one (D-B11). Read from the case SQL, not re-derived."""
+    with duckdb.connect() as con:
+        build_cases(con, events.reset_index(drop=True), SPLIT_CUTOFF)
+        paid = con.execute(
+            "SELECT case_id, MIN(event_ts) AS paid_ts FROM core_events "
+            "WHERE is_payment GROUP BY case_id"
+        ).df()
+    return paid.set_index("case_id")["paid_ts"]
+
+
 def stage_durations(events: pd.DataFrame, case_ids: pd.Series) -> pd.DataFrame:
-    """Median days of each stage (first event to first event, items that reached both) per
-    spend area of the first Create, for the largest spend areas among `case_ids`. Shows where
-    the time goes before choosing a vendor-level or an internal fix."""
+    """Median days of each stage (first event to first event, items that reached both, so
+    unpaid items are left out of the payment stage) per spend area of the first Create, for the
+    largest spend areas among `case_ids`. Shows where the time goes before choosing a
+    vendor-level or an internal fix."""
     chosen = events.loc[events["case_id"].isin(set(case_ids))]
     first = (chosen.groupby(["case_id", "activity"])["timestamp"].min().reset_index()).pivot_table(
         index="case_id", columns="activity", values="timestamp", aggfunc="first"
     )
+    first[PAYMENT] = first_payments(chosen).reindex(first.index)
     creates = chosen.loc[chosen["activity"] == "Create Purchase Order Item"]
     area = (
         creates.sort_values(["timestamp", "event_seq"])

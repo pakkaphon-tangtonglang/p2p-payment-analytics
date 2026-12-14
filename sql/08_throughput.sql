@@ -1,7 +1,7 @@
 -- 08_throughput: how long items take and where they wait (PLAN DA 2).
 -- Inputs: tables core_events and cases (sql/02_cases.sql).
 -- Output: tables throughput_km, throughput_summary, transition_waits, payment_weekdays.
--- Spec: DECISIONS B1, B2, B3, B7, D2 · glossary "จ่ายครั้งแรก", "P75", "หน่วยเวลา"
+-- Spec: decision log B1, B2, B3, B7, D2 · glossary "จ่ายครั้งแรก", "P75", "หน่วยเวลา"
 --   Main number (B7): Create -> first payment (B1) for the payment model; consignment:
 --     Create -> first GR net of cancels (B2). Open items are censored at log end and deleted
 --     items at the real delete (B3, same as the P75 thresholds), so median and P90 come from

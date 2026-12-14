@@ -25,6 +25,7 @@ from p2p.ml.drift import (
     month_starts,
     predict,
     recent,
+    require_thresholds,
     verdict,
 )
 from p2p.ml.landmark_models import (
@@ -72,6 +73,7 @@ def main() -> None:
     known: dict[pd.Timestamp, tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]] = {}
     for cutoff in starts:
         thresholds, _ = learn_thresholds(events, cutoff)
+        require_thresholds(thresholds, cutoff)
         labels = vendor_labels(events, slow_labels(events, thresholds, as_of=SPLIT_CUTOFF))
         train_events = events.loc[events["timestamp"] < cutoff].reset_index(drop=True)
         known[cutoff] = (train_events, _three_way(outcomes_as_of(events, cutoff)), labels)

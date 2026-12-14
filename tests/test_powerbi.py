@@ -1,9 +1,42 @@
-"""powerbi.VENDOR: a vendor is usually slow only with enough labelled items, most of them slow."""
+"""powerbi.FACT and VENDOR: the dashboard's tables from the case SQL (golden fixture)."""
+
+from pathlib import Path
 
 import duckdb
+import numpy as np
 import pandas as pd
 
-from p2p.analysis.powerbi import VENDOR
+from p2p.analysis.deviations import build_da_tables, train_thresholds
+from p2p.analysis.powerbi import FACT, VENDOR
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def test_fact_has_one_row_per_case_and_the_case_sql_timings(tmp_path: Path) -> None:
+    events = pd.read_csv(FIXTURES / "golden_events.csv", dtype=str)
+    events["event_seq"] = events["event_seq"].astype(int)
+    events["timestamp"] = pd.to_datetime(events["timestamp"], utc=True)
+    events["spend_area"] = "x"
+    events["document_type"] = "Standard PO"
+    events["net_worth_eur"] = 100.0
+    attrs = events.drop_duplicates("case_id")[["case_id", "vendor", "spend_area", "document_type"]]
+    attrs = attrs.assign(net_worth_eur=100.0)
+    attrs.to_parquet(tmp_path / "attrs.parquet", index=False)
+    with duckdb.connect() as con:
+        build_da_tables(con, events, train_thresholds(events))
+        cases = con.sql("SELECT case_id, first_ci_days, first_ir_days FROM cases").df()
+        fact = con.sql(FACT, params=[str(tmp_path / "attrs.parquet")]).df()
+    assert len(fact) == len(cases) == events["case_id"].nunique()
+    merged = fact.merge(cases, on="case_id", validate="one_to_one")
+    # paid = a payment CI (D-B11), the same column the reports use
+    assert (merged["paid"] == merged["first_ci_days"].notna()).all()
+    both = merged["first_ci_days"].notna() & merged["first_ir_days"].notna()
+    later = both & (merged["first_ci_days"] >= merged["first_ir_days"])
+    np.testing.assert_allclose(
+        merged.loc[later, "days_invoice_to_payment"],
+        merged.loc[later, "first_ci_days"] - merged.loc[later, "first_ir_days"],
+    )
+    assert merged.loc[~later, "days_invoice_to_payment"].isna().all()  # no negative stage
 
 
 def test_usually_slow_needs_enough_labels_and_a_slow_majority() -> None:

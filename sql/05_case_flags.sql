@@ -1,7 +1,7 @@
 -- 05_case_flags: descriptive DA flags per case (not model outcomes).
 -- Inputs: tables core_events and cases (sql/02_cases.sql).
 -- Output: table case_flags (case_id, paid_while_deleted, stale_180).
--- Spec: DECISIONS D3, B10 · executable spec: tests/fixtures/golden_*.csv
+-- Spec: decision log D3, B10 · executable spec: tests/fixtures/golden_*.csv
 --   paid_while_deleted (D-D3): a payment CI (D-B11) while the item was in deleted status, i.e. the
 --     latest Delete/Reactivate before that CI in (timestamp, file order) is a Delete.
 --   stale_180 (D-B10): open at the censor date (no payment, not deleted for real) and older than

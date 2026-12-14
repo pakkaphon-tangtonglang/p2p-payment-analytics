@@ -88,7 +88,7 @@ def variants_section(counts: pd.DataFrame, coverage: pd.DataFrame) -> list[str]:
         TOP
     )[["variant_rank", "n_cases", "n_complete", "case_share", "cum_share", "variant"]]
     return [
-        "## 1. Variants (DECISIONS B12)",
+        "## 1. Variants (decision log B12)",
         "",
         "`exact` = every activity in order, repeats kept (main). `collapsed` = a run of the same"
         " activity counted once (secondary). Without 'Vendor creates' (B6): with it the log has"
@@ -124,7 +124,7 @@ def throughput_section(tables: dict[str, pd.DataFrame]) -> list[str]:
     )
     wait_columns = ["from_activity", "to_activity", "n_cases", "median_wait_days", "p90_wait_days"]
     return [
-        "## 3. Throughput (DECISIONS B7)",
+        "## 3. Throughput (decision log B7)",
         "",
         "Main number: days from Create to the first payment (B1); consignment: Create to the"
         " first goods receipt (B2). Open items are censored at the log end and deleted items at"
@@ -147,7 +147,7 @@ def throughput_section(tables: dict[str, pd.DataFrame]) -> list[str]:
             ]
         ),
         "",
-        "Payment CIs per month by weekday (Europe/Amsterdam, DECISIONS D2):",
+        "Payment CIs per month by weekday (Europe/Amsterdam, decision log D2):",
         "",
         markdown_table(weekdays),
         "",
@@ -156,7 +156,7 @@ def throughput_section(tables: dict[str, pd.DataFrame]) -> list[str]:
 
 def deviation_section(summary: pd.DataFrame, thresholds: pd.DataFrame) -> list[str]:
     return [
-        "## 4. Deviations (DECISIONS B5, B4, B10, D3)",
+        "## 4. Deviations (decision log B5, B4, B10, D3)",
         "",
         "Compliance is judged on complete items only (`complete_share` shows how many that is);"
         " `compliant_ckm_share` = the order-matched check of earlier work (B8), for comparison."
@@ -185,7 +185,7 @@ def rework_section(by_dimension: pd.DataFrame, pareto: pd.DataFrame) -> list[str
         "rework_share",
     ]
     lines = [
-        "## 5. Rework (DECISIONS B13)",
+        "## 5. Rework (decision log B13)",
         "",
         "Rework event = Change Price, Change Quantity, Cancel Goods Receipt, Cancel Invoice"
         " Receipt, Cancel Subsequent Invoice. Pareto: fewest values holding >= 80% of the events.",
@@ -207,7 +207,7 @@ def impact_section(
         "",
         "Invoices = 'Record Invoice Receipt' events as recorded (cancelled ones were processed"
         " too) x APQC cost per invoice (Western, external; US dollars). Rework = rework events x"
-        " assumed minutes x labour rate (DECISIONS D4). low/base/high move every assumption the"
+        " assumed minutes x labour rate (decision log D4). low/base/high move every assumption the"
         " same way: a range, not a confidence interval.",
         "",
         markdown_table(impact),

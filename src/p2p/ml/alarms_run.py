@@ -1,4 +1,4 @@
-"""Tune the alarm threshold on fold 2, report the alarm policies on fold 3 (DECISIONS D4-D7).
+"""Tune the alarm threshold on fold 2, report the alarm policies on fold 3 (decision log D4-D7).
 
 Needs reports/models_selection.parquet (p2p.ml.landmark_models_run) and
 data/processed/marts/rule_first_hits.parquet (p2p.rules.first_hits). Run from the project root:
@@ -170,7 +170,7 @@ def write_report(
     lines = [
         "# Alarms: is a model alarm worth it on top of the worklist rules?",
         "",
-        "Cost model (DECISIONS D4-D7, Fahrenkrog-Petersen et al. 2022): an intervention costs"
+        "Cost model (decision log D4-D7, Fahrenkrog-Petersen et al. 2022): an intervention costs"
         f" {base.alarm:g} staff minutes and prevents a slow outcome with probability"
         f" {base.effectiveness:g}; a slow item nobody chased costs {base.slow:g} minutes;"
         f" a false alarm costs {base.compensation:g} extra. Money: EUR 0.45 and THB 3 per"

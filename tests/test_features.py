@@ -1,4 +1,4 @@
-"""Landmark features (DECISIONS C3, C5): only allowlisted columns, no event after the landmark,
+"""Landmark features (decision log C3, C5): only allowlisted columns, no event after the landmark,
 no forbidden activity, and hand-computed values for each feature."""
 
 from pathlib import Path

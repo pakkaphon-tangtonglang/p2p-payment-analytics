@@ -3,6 +3,7 @@
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+import pytest
 
 from p2p.ml import drift as dr
 from p2p.ml import landmark_models as lm
@@ -63,3 +64,13 @@ def test_verdict_counts_cohorts() -> None:
     )
     text = dr.verdict(table, "monthly, all history")
     assert text == "better in 1, worse in 1, unclear in 1 of 3 cohorts"
+
+
+def test_a_cutoff_without_thresholds_is_refused() -> None:
+    # 2018-04-01 had no P75 yet: the "fixed" model silently lost its vendor slow rate (B2)
+    empty = pd.DataFrame({"item_category": [], "p75_days": []})
+    with pytest.raises(ValueError, match="no P75 threshold"):
+        dr.require_thresholds(empty, pd.Timestamp("2018-04-01T00:00:00Z"))
+    dr.require_thresholds(
+        pd.DataFrame({"item_category": ["a"], "p75_days": [100.0]}), dr.FIRST_COHORT
+    )

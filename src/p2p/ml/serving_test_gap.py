@@ -3,7 +3,8 @@
 The main test (landmark_models.run_test) reads each test item's vendor history as of the item:
 labels that became known after T count. The API reads one table frozen at T
 (serving.Bundle.vendors). Both columns are the models' strongest inputs, so this scores the
-bundle on the same test rows twice, with the same Uno C (tau 90) and MAE-PO as the main test:
+bundle on the same test rows twice, with the main test's Uno C (tau 90, or 60 where a category
+is followed less than 90 days: L2) and MAE-PO, but with the bundle's whole-day median grid:
   as tested:   vendor_slow_rate and gr_lag_vs_vendor as of each item (the main test's inputs)
   as deployed: both from the bundle, as a request would get them
 Asked after the test (independent audit, 2026-12-14): reported, it changes nothing served.
@@ -106,11 +107,13 @@ def own_lags(events: pd.DataFrame, case_ids: pd.Series) -> pd.Series:
     return merged["log_lag"].fillna(0.0)
 
 
-def score(raw: pd.DataFrame, model: LandmarkModel, ref_train: pd.DataFrame) -> tuple[float, float]:
+def score(
+    raw: pd.DataFrame, model: LandmarkModel, ref_train: pd.DataFrame
+) -> tuple[float, float, float]:
     tau = usable_tau(ref_train, raw, TEST_TAU)
     ref = make_reference(ref_train, raw, tau)
     c_index, mae = model_scorer(ref, bundle_prediction(model, raw)).score(None)
-    return float(c_index), float(mae)
+    return tau, float(c_index), float(mae)
 
 
 def run(events: pd.DataFrame, bundle: Bundle) -> pd.DataFrame:
@@ -132,13 +135,14 @@ def run(events: pd.DataFrame, bundle: Bundle) -> pd.DataFrame:
         deployed = as_deployed(tested, bundle, own_lags(events, tested["case_id"]))
         model = bundle.models[landmark]
         for inputs, frame in (("as tested", tested), ("as deployed", deployed)):
-            c_index, mae = score(frame, model, train)
+            tau, c_index, mae = score(frame, model, train)
             rows.append(
                 {
                     "landmark": landmark,
                     "model": model.family,
                     "vendor_inputs": inputs,
                     "n_test": len(frame),
+                    "tau": tau,
                     "uno_c": c_index,
                     "mae_po": mae,
                 }
@@ -153,11 +157,14 @@ def main() -> None:
     table = run(read_events(EVENTS_PARQUET), bundle)
     REPORT_MD.write_text(
         "# The served bundle on the main test, as tested and as deployed\n\n"
-        "Same test rows, model and metrics as the main test (Uno C at tau 90, MAE-PO clipped at "
-        "day 90). *as tested*: the vendor's slow rate and GR lag norm as of each item, as the "
-        "main test read them. *as deployed*: both from the bundle's table frozen at T, as the "
-        "API reads them. Asked after the test (independent audit, 2026-12-14); it changes "
-        "nothing served.\n\n" + markdown_table(table) + "\n",
+        "Same test rows and model as the main test, Uno C at the main test's tau (90; 60 at "
+        "L2, where a category is followed less than 90 days) and MAE-PO clipped at day 90. The "
+        "bundle reads medians on whole days, as the API does, so the *as tested* MAE-PO differs "
+        "from reports/models.md by up to 0.12 day: compare the two rows of each landmark here, "
+        "not across reports. *as tested*: the vendor's slow rate and GR lag norm as of each "
+        "item, as the main test read them. *as deployed*: both from the bundle's table frozen "
+        "at T, as the API reads them. Asked after the test (independent audit, 2026-12-14); "
+        "it changes nothing served.\n\n" + markdown_table(table) + "\n",
         encoding="utf-8",
     )
     log.info("wrote %s", REPORT_MD)

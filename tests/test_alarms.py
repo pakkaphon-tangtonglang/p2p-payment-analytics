@@ -1,4 +1,4 @@
-"""Alarm cost model (DECISIONS D4-D7) and rule first hits: hand-computed costs, thresholds that
+"""Alarm cost model (decision log D4-D7) and rule first hits: hand-computed costs, thresholds that
 do not depend on the wage, and rules that count only before the P75 day."""
 
 import numpy as np

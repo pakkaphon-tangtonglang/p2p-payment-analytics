@@ -5,7 +5,7 @@ baseline: Cox keeps its cumulative hazard per category on whole days, AFT its fa
 scale. The API reads this bundle with numpy only, no survival library at serving time.
 serving_build.py writes the bundle and checks it reproduces the fitted models' predictions.
 
-Answers follow DECISIONS B10: P(paid within 30/60/90 days of the landmark), and a median
+Answers follow decision log B10: P(paid within 30/60/90 days of the landmark), and a median
 or interval bound only when it falls within 90 days. P(slow) = P(still unpaid on the
 category's P75 day), the alarm's probability (alarms.py); the alarm uses the threshold tuned
 on fold 2 (E3). Reasons = coefficient x (value - train mean): exact SHAP values of the
@@ -45,6 +45,7 @@ MAX_VALUE_EUR = 1e9
 MAX_PO_ITEMS = 10_000
 MAX_CHANGES = 1_000
 MAX_DAYS = 3650.0  # ten years
+LEVEL_KINDS = ("dummy", "after_gr")  # 0/1 columns: a 0 is "does not have this level"
 LEVEL_SOURCES = ("spend_area", "document_type", "company")  # categorical request fields
 
 
@@ -185,8 +186,12 @@ class PoState(BaseModel):
         if self.landmark == "L2" and gr is not None and gr > self.days_create_to_landmark:
             msg = "L2: a goods receipt after the invoice had not happened yet: send null"
             raise ValueError(msg)
-        if self.landmark == "L0" and self.ir_weekday is not None:
-            msg = "L0 is the Create: there is no invoice yet (ir_weekday = null)"
+        if self.landmark != "L2" and self.ir_weekday is not None:
+            msg = "ir_weekday is an L2 input (the first invoice receipt): send null at L0 / L1"
+            raise ValueError(msg)
+        before_gr_rules = (self.days_ir_without_gr_today, self.days_gr_with_block_today)
+        if self.item_category == AFTER_GR and any(v is not None for v in before_gr_rules):
+            msg = "rules a and b are for invoice-before-GR items: send null for this category"
             raise ValueError(msg)
         if gr is not None and self.days_ir_without_gr_today is not None:
             msg = "the goods receipt is there: days_ir_without_gr_today (rule a) must be null"
@@ -300,11 +305,14 @@ def first_day(cdf: FloatArray, level: float | None) -> float | None:
 
 
 def reasons(model: LandmarkModel, x: FloatArray) -> list[Reason]:
+    """The features that push this prediction most. A 0/1 level the item does not have is
+    left out: "spend_area=Sales: 0" (not being Sales) read as a confusing reason."""
     coefficients = np.asarray(model.coefficients, dtype=np.float64)
     contribution = coefficients * (x - np.asarray(model.train_means, dtype=np.float64))
     # Cox: + = higher hazard = paid sooner; AFT: + = longer time = paid later
     toward_sooner = contribution if model.family == "cox" else -contribution
-    order = np.argsort(-np.abs(toward_sooner), kind="stable")[:N_REASONS]
+    shown = [i for i in range(len(x)) if not (model.columns[i].kind in LEVEL_KINDS and x[i] == 0.0)]
+    order = sorted(shown, key=lambda i: -abs(float(toward_sooner[i])))[:N_REASONS]
     return [
         Reason(
             feature=model.columns[i].name,
