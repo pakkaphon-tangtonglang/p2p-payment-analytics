@@ -126,6 +126,12 @@ docker build -t p2p-api .
 docker run -p 8000:8000 p2p-api
 ```
 
+Live on Azure App Service (free F1 plan, Indonesia Central):
+https://pakkaphon-p2p-payment-analytics.azurewebsites.net/docs. The free plan sleeps when idle,
+so the first call after a pause takes about 30 seconds, and it stops for the rest of the day
+once it has used its 60 CPU minutes. Deployed with `infra/deploy.ps1` (`infra/main.bicep`); to
+call it, put that address in place of `http://127.0.0.1:8000` below.
+
 ```bash
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d '{
   "landmark": "L1", "item_category": "3-way match, invoice before GR",
