@@ -12,17 +12,20 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 
 **สิ่งที่พบ**
 - **ใช้เวลาตั้งแต่สั่งซื้อจนจ่ายเงินครั้งแรกประมาณ 12 สัปดาห์:** ค่ามัธยฐาน 84 วัน ส่วนการจับคู่เอกสาร
-  (3-way match) ถูกต้อง 99.5% ของรายการที่จบแล้ว (97.1% ถ้าใช้วิธีตรวจแบบเข้มของงานเดิม)
+  (3-way match) ของหมวดหลักถูกต้อง 99.5% ของรายการที่จบแล้ว (97.1% ถ้าใช้วิธีตรวจแบบเข้มของงานเดิม)
   ปัญหาจึงอยู่ที่เวลา ไม่ใช่การควบคุม
-- **ครึ่งหนึ่งของรายการช้ามาจาก vendor 5 เจ้า:** 51% ของรายการช้า (จัดอันดับจากข้อมูลก่อนช่วง test;
-  ทั้งปี 2018 ได้ 49%) 4 ใน 5 อยู่ในหมวด Packaging มี 2 เจ้าที่ช้ากว่า 9 ใน 10 ใบ อีก 3 เจ้าช้าราวครึ่งหนึ่งหรือน้อยกว่า Packaging ใช้เวลา "ได้ใบแจ้งหนี้ →
-  จ่ายเงิน" 76 วัน (Sales 27 วัน) ลักษณะนี้ดูเป็นเงื่อนไขสัญญามากกว่ากระบวนการพัง
+- **ครึ่งหนึ่งของรายการช้ามาจาก vendor 5 เจ้า:** 51% ของรายการช้าที่สร้างช่วงปลาย ก.ค.–ต้น ต.ค. 2018
+  (ทั้งปี 2018 ได้ 49%) 4 ใน 5 อยู่ในหมวด Packaging มี 2 เจ้าที่ช้ากว่า 9 ใน 10 ใบ อีก 3 เจ้าช้าราว 2 ใน 3
+  ช่วงเดียวกัน Packaging ใช้เวลา "ได้ใบแจ้งหนี้ → จ่ายเงิน" 76 วัน (Sales 28 วัน; ทั้ง log 69 กับ 26 วัน)
+  ลักษณะนี้ดูเป็นเงื่อนไขสัญญามากกว่ากระบวนการพัง
 - **บริษัทจ่ายเงินเป็นรอบรายสัปดาห์ (ส่วนใหญ่วันพฤหัส บางเดือนย้ายไปวันศุกร์):** โมเดลที่ทายทุกวันพุธว่า
   "ใบไหนจะทันรอบนี้" ได้ AUC 0.93 เทียบกับ 0.81 ของตารางที่ดูแค่สถานะเอกสาร แต่ผลรายสัปดาห์
   แกว่งมาก และพลาดช่วงปีใหม่
-- **ประวัติของ vendor ทายเวลาจ่ายได้ดีพอๆ กับโมเดล survival:** แค่ดูว่า vendor เจ้านี้เคยได้เงิน
-  เร็วแค่ไหน ได้ C 0.83 เทียบกับโมเดล 0.80 (ตอนสร้าง PO) และพลาดน้อยกว่า ถ้าตอนเลือกโมเดล
-  มี baseline นี้ด้วย กฎการเลือกจะเลือกประวัติ vendor ทุกจุด ช่วง 80% ของวันจ่ายแบบอัปเดตทุกสัปดาห์กว้างราว 7 สัปดาห์
+- **ประวัติของ vendor ทายเวลาจ่ายได้ดีพอๆ กับโมเดล survival หรือดีกว่า ยกเว้นตอนรับของ:** แค่ดูว่า
+  vendor เจ้านี้เคยได้เงินเร็วแค่ไหน ได้ C 0.83 เทียบกับโมเดล 0.80 (ตอนสร้าง PO) แต่ตอนรับของโมเดลเรียงลำดับดีกว่า
+  (0.78 กับ 0.74) ส่วนความคลาดเคลื่อนของรายการที่จ่ายแล้ว ประวัติ vendor พลาดน้อยกว่าทุกจุด (10 กับ 20 วันตอนสร้าง PO)
+  ถ้าตอนเลือกโมเดลมี baseline นี้ด้วย กฎการเลือกจะเลือกประวัติ vendor ทุกจุด ช่วง 80% ของวันจ่ายแบบอัปเดตทุกสัปดาห์
+  กว้างราว 7 สัปดาห์ (นับถึงวันที่ 90 และราว 1 ใน 3 ช่วงเปิดด้านบน)
 - **การเตือน (alarm) ยังไม่คุ้ม:** กฎที่ใช้อยู่เตือน 4 ใบ ช้าจริงราว 1 ใบ ส่วน alarm จากโมเดล
   ดูเหมือนประหยัดเวลา แต่ 79% ไปตกที่ vendor ที่ช้าเป็นปกติ ถ้านับเฉพาะใบที่ช้าผิดปกติจริง
   แทบทุกแบบขาดทุน สิ่งที่ควรทำก่อนคือตรวจสัญญาของ vendor กลุ่มนี้
@@ -66,7 +69,7 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
   matches or beats the selected models ([reports/vendor_baseline.md](reports/vendor_baseline.md)),
   and on the selection folds the selection rule would have picked it at every landmark
   ([reports/vendor_baseline_folds.md](reports/vendor_baseline_folds.md)),
-  and the alarm savings come from vendors that are slow on almost every item
+  and the alarm savings come from vendors that are usually slow (on at least half of their past items)
   ([reports/terms_alarms.md](reports/terms_alarms.md)). Both are reported as found; the served
   models were not swapped after seeing the test.
 - **Validation reused.** The test period follows items about 99 days, too short to see the
@@ -87,7 +90,8 @@ python -m venv .venv && .venv/Scripts/activate        # Linux/macOS: source .ven
 pip install -r requirements-lock.txt -e .
 # download BPI_Challenge_2019.xes (link below) to data/raw/
 python -m p2p.ingest.run          # XES -> Parquet (MD5 and row counts checked)
-python -m p2p.transform.run       # cases, labels, marts (DuckDB SQL)
+python -m p2p.transform.run       # cases and marts (DuckDB SQL), slow labels still empty
+python -m p2p.ml.slow_labels_run  # P75/P90 from the train view -> slow labels in the cases mart
 python -m p2p.analysis.run        # reports/da.md
 python -m p2p.ml.landmark_models_run && python -m p2p.ml.alarms_run   # models, alarms
 python -m p2p.ml.payment_runs_run # weekly run classifier
@@ -112,7 +116,10 @@ your copy before refreshing. The pages read the tables that `p2p.analysis.powerb
 same SQL as [reports/da.md](reports/da.md) and [reports/payment_runs.md](reports/payment_runs.md);
 `tests/test_powerbi.py` checks the vendor table's SQL on a small example, not every card against
 the reports. Periods differ in places: the top-5 vendor share is 49% on the dashboard (whole 2018
-log) and 51% in the memo (vendors ranked on data before the test period). Vendor "usually slow" there is described over the whole log; the
+log) and 51% in the memo (items created late July to early October 2018); the
+invoice-to-payment wait is 69 against 26 days on the dashboard (whole log) and 76 against 28 in
+the memo (same period). The "AUC baseline" card is the mean of the 13 weekly AUCs (0.778), not
+the pooled 0.81 in the memo. Vendor "usually slow" there is described over the whole log; the
 models use only what was known before each item was created (E5 in the decision log).
 
 ### API
@@ -153,13 +160,19 @@ to hold 80% of payments (null past day 90), P(slow), the alarm (null at L0, wher
 threshold is 1.0 and it can never fire), the three features that push
 the prediction most (coefficient × distance from the train mean, the exact SHAP value of a
 linear predictor), any worklist rule the "today" fields trigger, and notes on what the answer
-could not use (a vendor with no history gets the average vendor). The interval's levels were
+could not use (a vendor with no history gets the average vendor). When `history` and the model
+disagree, trust `history` for the payment time: it did better on the test at L0 and L2 and on
+paid items everywhere ([reports/vendor_baseline.md](reports/vendor_baseline.md)); the model block
+is kept for its reasons and its P(slow). The interval's levels were
 calibrated for a model fit before 2018-07-27 and reused for the served fit before T, so the
 75–83% test coverage in [reports/intervals.md](reports/intervals.md) belongs to that earlier
 fit, not exactly to this one. Most of these intervals are open above ("day X or later": three in
 four at L0), and the conformal step lowered test coverage at L0 and L1 (0.755 and 0.773, against
-0.834 and 0.837 for the model's own 10-90% points). The alarm thresholds were likewise tuned on
-fold 2 and reused for the fit before T. The API reads each vendor's history from one table
+0.834 and 0.837 for the model's own 10-90% points). A likely cause: the calibration items (fold 3,
+created from 2018-07-27 and followed only to T = 2018-10-11) can be followed at most 76 days, so
+no unpaid one is seen to day 90 and the upper level rests on the Kaplan-Meier tail. The alarm thresholds were likewise tuned on fold 2 and reused for the fit before T;
+in fold 2, 87% of the train items had no vendor history yet (labels appear about 110 days after
+the order), which may be why the L0 threshold came out at 1.0. The API reads each vendor's history from one table
 frozen at T, while the main test read it as of each item; scored the deployed way, the test C
 drops by at most 0.002 and MAE-PO rises by at most 0.1 day
 ([reports/serving_test_gap.md](reports/serving_test_gap.md)). The models are the ones selected before the test (kept for the

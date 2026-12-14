@@ -7,16 +7,18 @@ the head of accounts payable. Every number links to a report in `reports/`.*
 
 1. **An item takes about 12 weeks from order to first payment.** Median 84 days, P90 136 days for
    the main category (3-way match, invoice before goods receipt), counting open items properly
-   (Kaplan-Meier). Matching compliance is high (99.5% of complete items; 97.1% with the stricter order-matched
+   (Kaplan-Meier). Matching compliance in that category is high (99.5% of complete items; 97.1% with the stricter order-matched
    check of earlier work), so the problem is time, not control.
    "Slow" below means still unpaid on the category's 75th-percentile day, so about a quarter of
    items are slow by definition. *(reports/da.md)*
 
-2. **Half of the slow items come from five vendors.** Five vendors hold 51% of the slow items
-   (vendors ranked on data before the test period; 49% over the whole 2018 log), and four of them
-   are Packaging suppliers. Two of the five are slow on more than 9 in 10 of their items; the
-   other three on about half or fewer. Packaging invoices wait a median 76 days from receipt to payment,
-   against 27 days for Sales, although they arrive sooner after the goods (7 days against 19).
+2. **Half of the slow items come from five vendors.** Among items created from late July to
+   early October 2018 (the last selection period), five vendors hold 51% of the slow items (49%
+   over the whole 2018 log), and four of them are Packaging suppliers. Two of the five are slow on
+   more than 9 in 10 of their items; the other three on about two in three. In the same period,
+   paid Packaging invoices waited a median 76 days from receipt to payment, against 28 days for
+   Sales, although they arrived sooner after the goods (7 days against 19). Over the whole log the
+   dashboard shows the same gap (69 against 26 days).
    That pattern looks like long payment terms, not a broken process; the log has no due dates to
    confirm it. *(reports/policy_extras.md, reports/terms_alarms.md)*
 
@@ -30,22 +32,25 @@ the head of accounts payable. Every number links to a report in `reports/`.*
 - **Weekly run list.** Every Wednesday, each open item gets a probability of being paid in the
   next run. On the held-out period (October 2018 to January 2019) it ranks items with AUC 0.93,
   against 0.81 for a lookup table of the item's state. Its list is uneven from week to week: over
-  the 13 weeks, the median week has 58% of listed items paid and finds 24% of the paid ones
-  (best week 64% and 71%). It failed in the year-end weeks, when the run moved: the real run
+  the 13 weeks, the median week has 58% of listed items paid and finds 48% of the paid ones
+  (the week with the best recall: 63% and 71%; two weeks found almost none). It failed in the year-end weeks, when the run moved: the real run
   calendar, which AP knows in advance, should be an input. *(reports/payment_runs.md)*
-- **Payment time: the vendor's own history does at least as well as the models.** Looking up
-  how fast this vendor's past items were paid orders items better than the selected survival
-  models at order creation and at invoice (concordance 0.83 against 0.80, and 0.82 against 0.79)
-  and misses by fewer days at every stage (9 to 12 against 14 to 15 days). On the selection
-  periods the models never beat it (worse error everywhere, worse or tied ordering), so the
-  selection rule would have picked the vendor's history had it been a candidate. Neither can
-  promise a date: an honest 80% range, updated weekly, is about seven weeks wide.
+- **Payment time: the vendor's own history matches or beats the models, except in ordering at
+  goods receipt.** Looking up how fast this vendor's past items were paid orders items better
+  than the selected survival models at order creation and at invoice (concordance 0.83 against
+  0.80, and 0.82 against 0.79); at goods receipt the model orders better (0.78 against 0.74). On
+  items paid within 90 days it misses by fewer days at every stage (10 against 20, 9 against 14,
+  10 against 12 days). On the selection periods the selection rule would have picked the
+  vendor's history had it been a candidate. Neither can promise a date: the weekly 80% range is
+  about seven weeks wide counting only to day 90, about one in three ranges is open above ("day X or
+  later"), and only the method re-calibrated across weeks per item state reached about 80%.
   *(reports/vendor_baseline.md, reports/vendor_baseline_folds.md,
   reports/dynamic_intervals_backtest.md)*
 - **Alarms do not pay once contract terms are taken into account.** The existing worklist rules
   cost more staff time than they save (about 1 in 4 flagged items ends up slow). Model alarms
   after goods receipt look like a saving (about 15,000 minutes on the check period), but 79% of
-  them go to vendors that are slow almost every time, where chasing cannot beat the contract.
+  them go to vendors that are usually slow (on at least half of their past items), where chasing
+  cannot beat the contract.
   Counting only items slower than their vendor's usual, nearly every alarm policy loses time.
   *(reports/alarms.md, reports/terms_alarms.md)*
 

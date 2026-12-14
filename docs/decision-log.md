@@ -1,6 +1,6 @@
 # Decisions
 
-The code cites these codes (for example `# B4`, `DECISIONS C6`). Business definitions (B),
+The code cites these codes (for example `# B4`, `decision log C6`). Business definitions (B),
 model rules (C) and cost assumptions (D) were fixed **before** the models were fit; group E was
 decided after the results, and says so. Each line: what was chosen, and why.
 
