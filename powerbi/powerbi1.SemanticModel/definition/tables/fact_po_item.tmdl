@@ -1,0 +1,227 @@
+/// One row per purchase-order item (BPI 2019, all categories). Days are counted from the item's Create.
+table fact_po_item
+	lineageTag: d043bc1f-cde5-481f-aa55-fa03cab132e2
+
+	/// Purchase-order items.
+	measure Items = COUNTROWS(fact_po_item)
+		formatString: #,0
+		lineageTag: a8d59133-19cd-41f1-be1c-c2ddb3ab6115
+
+	/// Items with a slow label (3-way match categories, followed past the P75 day).
+	measure 'Labelled items' = CALCULATE(COUNTROWS(fact_po_item), NOT ISBLANK(fact_po_item[is_slow]))
+		formatString: #,0
+		lineageTag: a76aa90f-8d06-4931-9209-0db86cee344b
+
+	/// Labelled items still unpaid on their category's P75 day (B4).
+	measure 'Slow items' = CALCULATE(COUNTROWS(fact_po_item), fact_po_item[is_slow] = TRUE())
+		formatString: #,0
+		lineageTag: 2ec2dd4a-22a2-440e-9cb7-beae747b8498
+
+	/// Slow items / labelled items. Unlabelled items are left out, not counted as fast.
+	measure 'Slow share' = DIVIDE([Slow items], [Labelled items])
+		formatString: 0.0%
+		lineageTag: 5d523162-bf85-43a3-a743-c10a826031ef
+
+	/// Slow items whose vendor is usually slow (>= 30 labelled items, slow share >= 50%).
+	measure 'Slow items, usually-slow vendors' = CALCULATE([Slow items], dim_vendor[usually_slow] = TRUE())
+		formatString: #,0
+		lineageTag: 61858996-100c-4581-a4af-d664c6f43790
+
+	/// How much of the slowness comes from the few vendors that are slow most of the time (likely contract terms).
+	measure 'Share of slow from usually-slow vendors' = DIVIDE([Slow items, usually-slow vendors], [Slow items])
+		formatString: 0%
+		lineageTag: ed1a5752-ccf5-458d-9eb3-db897669c2d4
+
+	/// Complete items following the 3-way match order, among complete items checked for it (same rule as reports/da.md).
+	measure 'Compliant share' = VAR checked = CALCULATETABLE(fact_po_item, fact_po_item[is_complete] = TRUE(), NOT ISBLANK(fact_po_item[is_compliant])) RETURN DIVIDE(COUNTROWS(FILTER(checked, fact_po_item[is_compliant] = TRUE())), COUNTROWS(checked))
+		formatString: 0.0%
+		lineageTag: f385000f-7b81-479d-8de2-e527fb3807b9
+
+	/// Median days from first invoice receipt to first payment, paid items only (unpaid items are not in it, so it understates waiting).
+	measure 'Median days invoice to payment' = MEDIAN(fact_po_item[days_invoice_to_payment])
+		formatString: 0
+		lineageTag: f792864b-517e-476d-880f-420fbf22f5d1
+
+	/// Sum of item net value. The data owner scaled the amounts: read value only as shares, not as real euros.
+	measure 'Value EUR' = SUM(fact_po_item[value_eur])
+		formatString: #,0
+		lineageTag: 18c48230-2a08-49d9-8d88-f7b6a3e37c4b
+
+	/// Items with at least one payment in the log.
+	measure 'Paid share' = DIVIDE(CALCULATE(COUNTROWS(fact_po_item), fact_po_item[paid] = TRUE()), [Items])
+		formatString: 0%
+		lineageTag: 4bb39d19-9fe5-472e-906b-093b1ecc45ac
+
+	/// Share of labelled value that was in slow items (scaled values, so a share is the honest read).
+	measure 'Slow value share' = DIVIDE(CALCULATE([Value EUR], fact_po_item[is_slow] = TRUE()), CALCULATE([Value EUR], NOT ISBLANK(fact_po_item[is_slow])))
+		formatString: 0.0%
+		lineageTag: 6f932eb4-743a-4ef2-bf2b-b3c5d71327d9
+
+	/// Pareto line: share of all slow items that come from this vendor and every vendor with at least as many slow items.
+	measure 'Cumulative share of slow' = VAR cur = [Slow items] VAR vendors = ADDCOLUMNS(ALLSELECTED(dim_vendor), "@slow", [Slow items]) RETURN IF(NOT ISBLANK(cur), DIVIDE(SUMX(FILTER(vendors, [@slow] >= cur), [@slow]), SUMX(vendors, [@slow])))
+		formatString: 0%
+		displayFolder: Pareto
+		lineageTag: b62e9202-8806-47b6-80e4-13395225c199
+
+	/// 1 = the vendor with the most slow items (within the current filters). Use it as a Top N filter.
+	measure 'Vendor rank by slow items' = IF(NOT ISBLANK([Slow items]), RANKX(ALLSELECTED(dim_vendor), [Slow items], , DESC, Dense))
+		formatString: 0
+		displayFolder: Pareto
+		lineageTag: 244eb7d0-1c3a-4657-a098-202c9f2009ec
+
+	/// Median days invoice to payment, blank for spend areas with under 1,000 items (too few to compare).
+	measure 'Median days, areas with 1,000+ items' = IF([Items] >= 1000, [Median days invoice to payment])
+		formatString: 0
+		displayFolder: Visual helpers
+		lineageTag: 3cffa6d6-c659-4d3f-a18b-1d64f2c91f1c
+
+	/// Median days invoice to payment over all selected spend areas: the reference line.
+	measure 'Median days, whole company' = CALCULATE([Median days invoice to payment], ALLSELECTED(fact_po_item[spend_area]))
+		formatString: 0
+		displayFolder: Visual helpers
+		lineageTag: 1b733cec-7ac0-480a-8e9c-7ed088ca0bbb
+
+	/// Bar color: orange when the spend area waits longer than the company median, grey otherwise.
+	measure 'Color: area slower than company' = IF([Median days invoice to payment] > [Median days, whole company], "#D9622B", "#A7B1BC")
+		displayFolder: Visual helpers
+		lineageTag: fa2ae298-f3f3-4cfa-840e-b893292cda04
+
+	/// Vendors with >= 30 labelled items and slow share >= 50%.
+	measure 'Usually-slow vendors' = CALCULATE(COUNTROWS(dim_vendor), dim_vendor[usually_slow] = TRUE())
+		formatString: #,0
+		lineageTag: 553aa621-9645-4e2b-92de-45df1e5b8478
+
+	/// Share of slow items from the 5 vendors with the most slow items.
+	measure 'Top 5 vendors share of slow' = VAR vendors = ADDCOLUMNS(ALLSELECTED(dim_vendor), "@slow", [Slow items]) RETURN DIVIDE(SUMX(TOPN(5, vendors, [@slow], DESC), [@slow]), SUMX(vendors, [@slow]))
+		formatString: 0%
+		displayFolder: Pareto
+		lineageTag: c70a6da0-91cc-443c-8709-8d54130ffce2
+
+	/// Slow items, blank outside the 20 vendors with the most (keeps the Pareto chart readable).
+	measure 'Slow items, top 20 vendors' = IF([Vendor rank by slow items] <= 20, [Slow items])
+		formatString: #,0
+		displayFolder: Pareto
+		lineageTag: 9ae04c26-880d-465b-94de-7fa0295f101a
+
+	/// Pareto line for the top 20 vendors.
+	measure 'Cumulative share, top 20 vendors' = IF([Vendor rank by slow items] <= 20, [Cumulative share of slow])
+		formatString: 0%
+		displayFolder: Pareto
+		lineageTag: 70cbc042-b18c-4ea2-a7ee-33f8c6580668
+
+	/// Bar color: orange for a usually-slow vendor, grey otherwise.
+	measure 'Color: usually-slow vendor' = IF(SELECTEDVALUE(dim_vendor[usually_slow]) = TRUE(), "#D9622B", "#A7B1BC")
+		displayFolder: Visual helpers
+		lineageTag: a8d1cc0e-3c4e-492c-9a33-e6bd747d531e
+
+	/// Vendors with at least one item in the current filters.
+	measure Vendors = DISTINCTCOUNT(fact_po_item[vendor])
+		formatString: #,0
+		lineageTag: a886eefb-ea3c-4176-b9bc-71603e9c0837
+
+	/// Items as text, so the card shows 251,734 instead of 252K.
+	measure 'Items (card)' = FORMAT([Items], "#,0")
+		displayFolder: Visual helpers
+		lineageTag: 5b081f65-8d0a-4e34-b86d-4f9fb998269c
+
+	/// Vendors as text, so the card shows 1,975 instead of 2K.
+	measure 'Vendors (card)' = FORMAT([Vendors], "#,0")
+		displayFolder: Visual helpers
+		lineageTag: b8eab577-6689-4796-819b-68dafafd60d9
+
+	column case_id
+		dataType: string
+		isHidden
+		lineageTag: b81e254d-7d97-4b3c-b88d-366a1d690506
+		sourceColumn: case_id
+
+	column purchasing_document
+		dataType: string
+		isHidden
+		lineageTag: be17c484-cca5-424e-ad99-e511565baea0
+		sourceColumn: purchasing_document
+
+	column vendor
+		dataType: string
+		isHidden
+		lineageTag: 663c70b8-c47c-477d-bd6f-76da0f4fd7c0
+		sourceColumn: vendor
+
+	column spend_area
+		dataType: string
+		lineageTag: e9a7a797-265e-484a-95da-7366b952d643
+		sourceColumn: spend_area
+
+	column document_type
+		dataType: string
+		lineageTag: c6f8e249-41b2-440f-bd8c-130092964024
+		sourceColumn: document_type
+
+	column item_category
+		dataType: string
+		isHidden
+		lineageTag: 9f0fcf7f-b537-4c21-aba9-981dbe9260d2
+		sourceColumn: item_category
+
+	column create_date
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: 3453d3be-f8e3-4342-a49a-88b512fd6707
+		sourceColumn: create_date
+
+	column paid
+		dataType: boolean
+		lineageTag: 6f115dbe-79dd-4635-a3dd-dc40e4be9dce
+		sourceColumn: paid
+
+	column days_to_first_payment
+		dataType: double
+		lineageTag: 1e1605fa-d3f7-4179-b60c-5a12f416bc28
+		sourceColumn: days_to_first_payment
+
+	column days_to_goods_receipt
+		dataType: double
+		lineageTag: 27734458-80b3-40f9-8bc7-63f0881bf78c
+		sourceColumn: days_to_goods_receipt
+
+	column days_to_invoice
+		dataType: double
+		lineageTag: 4ab0a53a-5d4f-4fc4-a679-54b0e3bb979e
+		sourceColumn: days_to_invoice
+
+	column days_invoice_to_payment
+		dataType: double
+		lineageTag: b51663d2-c53e-4390-9b17-51e06f380b24
+		sourceColumn: days_invoice_to_payment
+
+	/// B4: still unpaid on the category's P75 day. Blank when the item is not labelled (2-way, consignment, or not followed long enough).
+	column is_slow
+		dataType: boolean
+		lineageTag: fee8a794-baad-43e4-9383-cb767f736587
+		sourceColumn: is_slow
+
+	column is_compliant
+		dataType: boolean
+		lineageTag: b85ab53f-0da3-488b-93e2-1ce5b79b7a97
+		sourceColumn: is_compliant
+
+	column is_complete
+		dataType: boolean
+		lineageTag: 30db4ab6-17bf-4bca-9f4d-eb851edbaba5
+		sourceColumn: is_complete
+
+	column is_deleted
+		dataType: boolean
+		lineageTag: 5ac7bb91-a260-4285-a22d-ee99ad451a76
+		sourceColumn: is_deleted
+
+	column value_eur
+		dataType: double
+		lineageTag: 5a032b9d-25e3-45ea-b2c6-f21b32587105
+		sourceColumn: value_eur
+
+	partition fact_po_item = m
+		mode: import
+		source = let Source = Parquet.Document(File.Contents(DataFolder & "fact_po_item.parquet")) in Source
+

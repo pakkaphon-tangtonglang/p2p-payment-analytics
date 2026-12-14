@@ -1,0 +1,91 @@
+/// The weekly payment-run model on the test weeks (reports/payment_runs.md).
+table payment_runs_weekly
+	lineageTag: e761166d-39d8-4f9b-922f-15e1640e44ee
+
+	/// Median over test weeks of the payment-run model's AUC.
+	measure 'AUC model (median week)' = MEDIAN(payment_runs_weekly[auc_model])
+		formatString: 0.00
+		lineageTag: 22cbdc75-d1eb-413c-a7cc-444f30855cbb
+
+	/// Median over test weeks of the baseline's AUC (days since invoice only).
+	measure 'AUC baseline (median week)' = MEDIAN(payment_runs_weekly[auc_baseline])
+		formatString: 0.00
+		lineageTag: 84be7f45-3211-4c37-b610-cb55763b4b5d
+
+	/// Of the items the run list named, the share paid that week (median week).
+	measure 'Precision (median week)' = MEDIAN(payment_runs_weekly[precision])
+		formatString: 0%
+		lineageTag: b7e905a8-8359-4fc3-8489-d1c60e750ad3
+
+	/// Of the items paid that week, the share the run list named (median week).
+	measure 'Recall (median week)' = MEDIAN(payment_runs_weekly[recall])
+		formatString: 0%
+		lineageTag: 198c0e7c-c6cf-4ec5-a740-17a6fedb3ace
+
+	/// Payment-run model AUC (one week in context).
+	measure 'AUC model' = AVERAGE(payment_runs_weekly[auc_model])
+		formatString: 0.00
+		lineageTag: 58da6a17-e267-44e7-be9a-0883923eef85
+
+	/// Baseline AUC (one week in context).
+	measure 'AUC baseline' = AVERAGE(payment_runs_weekly[auc_baseline])
+		formatString: 0.00
+		lineageTag: 02e4d504-3def-480a-bfb2-a85d99a2ef49
+
+	column week_wednesday
+		dataType: dateTime
+		formatString: d mmm yyyy
+		lineageTag: a28254a8-4952-4ec3-b673-3fc5fdcd946c
+		sourceColumn: week_wednesday
+
+	column open_items
+		dataType: int64
+		formatString: #,0
+		lineageTag: e50ba3f3-fd74-4780-9bb6-487a528614b2
+		sourceColumn: open_items
+
+	column paid_this_run
+		dataType: int64
+		formatString: #,0
+		lineageTag: 92a357e0-c844-450b-addd-d9e07a8e95ea
+		sourceColumn: paid_this_run
+
+	column auc_baseline
+		dataType: double
+		formatString: 0.000
+		lineageTag: 4b5f0e95-e27f-4a67-834a-dc1102a2fa06
+		sourceColumn: auc_baseline
+
+	column auc_model
+		dataType: double
+		formatString: 0.000
+		lineageTag: 23fd11de-6156-4fee-9501-cb672b49ffd6
+		sourceColumn: auc_model
+
+	column predicted_paid
+		dataType: int64
+		formatString: #,0
+		lineageTag: a8d4e2ce-f847-473e-a402-ca2049a928bd
+		sourceColumn: predicted_paid
+
+	column precision
+		dataType: double
+		formatString: 0%
+		lineageTag: 12f6ca50-7628-4b17-b5e5-f438f9391256
+		sourceColumn: precision
+
+	column recall
+		dataType: double
+		formatString: 0%
+		lineageTag: 7906cd6b-da94-4cb5-a5aa-bf5b8346b537
+		sourceColumn: recall
+
+	/// Test week's Wednesday as English text (same in every Windows language).
+	column Week = FORMAT(payment_runs_weekly[week_wednesday], "d mmm yyyy", "en-US")
+		lineageTag: aec00c56-ba27-48b6-afe2-674efd6fbe82
+		sortByColumn: week_wednesday
+
+	partition payment_runs_weekly = m
+		mode: import
+		source = let Source = Parquet.Document(File.Contents(DataFolder & "payment_runs_weekly.parquet")) in Source
+

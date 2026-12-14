@@ -1,0 +1,28 @@
+/// Item categories with the P75/P90 days learned on the view as of T.
+table dim_category
+	lineageTag: 809cc1f8-9aba-4836-8a60-40e7fd4fff5f
+
+	column item_category
+		dataType: string
+		lineageTag: d03347ea-04aa-4f53-b2a3-2240345533c5
+		sourceColumn: item_category
+
+	column n_items
+		dataType: int64
+		lineageTag: 548f846e-4857-4dc5-b995-0925f09971db
+		sourceColumn: n_items
+
+	column p75_days
+		dataType: double
+		lineageTag: 670c0ea9-11b9-474f-8721-93183363b3ed
+		sourceColumn: p75_days
+
+	column p90_days
+		dataType: double
+		lineageTag: b2a2e456-3693-4b4a-81d7-df8e95392f73
+		sourceColumn: p90_days
+
+	partition dim_category = m
+		mode: import
+		source = let Source = Parquet.Document(File.Contents(DataFolder & "dim_category.parquet")) in Source
+

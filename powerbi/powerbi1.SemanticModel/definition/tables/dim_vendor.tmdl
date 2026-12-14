@@ -1,0 +1,39 @@
+/// One row per vendor. usually_slow: at least 30 labelled items and slow share >= 0.5 over the whole log (describes, does not predict).
+table dim_vendor
+	lineageTag: e477227e-2e9d-4436-a096-30d65790701d
+
+	column vendor
+		dataType: string
+		lineageTag: c1c2785e-042f-4eaa-898d-59329e589f49
+		sourceColumn: vendor
+
+	column n_items
+		dataType: int64
+		lineageTag: 17a950ef-1655-4b39-9e89-470f1650a339
+		sourceColumn: n_items
+
+	column n_labelled
+		dataType: int64
+		lineageTag: 72f59986-6ddc-4f69-adec-520d801852c4
+		sourceColumn: n_labelled
+
+	column slow_share
+		dataType: double
+		formatString: 0.0%
+		lineageTag: a7fbf36a-b781-46ff-b2c2-3efbb9aa7f4b
+		sourceColumn: slow_share
+
+	column usually_slow
+		dataType: boolean
+		lineageTag: 86e34ad6-7ca4-416d-af91-e56488e33eb2
+		sourceColumn: usually_slow
+
+	column main_spend_area
+		dataType: string
+		lineageTag: 9595f1eb-f82e-4607-abdd-bc1b504be8da
+		sourceColumn: main_spend_area
+
+	partition dim_vendor = m
+		mode: import
+		source = let Source = Parquet.Document(File.Contents(DataFolder & "dim_vendor.parquet")) in Source
+

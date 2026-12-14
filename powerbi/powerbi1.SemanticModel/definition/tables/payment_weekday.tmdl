@@ -1,0 +1,56 @@
+/// Per month: payments cleared, and the share on a Thursday / Friday.
+table payment_weekday
+	lineageTag: 371df0f1-c6c9-41c4-9537-646a197f0eda
+
+	/// Payments cleared on a Thursday, weighted by payments.
+	measure 'Thursday share' = DIVIDE(SUMX(payment_weekday, payment_weekday[n_payments] * payment_weekday[thursday_share]), SUM(payment_weekday[n_payments]))
+		formatString: 0%
+		lineageTag: 04295bcc-116b-4a43-ae52-54a1866749d0
+
+	/// Payments cleared on a Friday, weighted by payments.
+	measure 'Friday share' = DIVIDE(SUMX(payment_weekday, payment_weekday[n_payments] * payment_weekday[friday_share]), SUM(payment_weekday[n_payments]))
+		formatString: 0%
+		lineageTag: e98fc5ba-4cd1-4d3d-8abb-74408e52a6f5
+
+	/// Payments cleared on any other weekday.
+	measure 'Other days share' = 1 - [Thursday share] - [Friday share]
+		formatString: 0%
+		lineageTag: 6e9d5d13-80ec-4954-b5a5-0b9212f8d905
+
+	/// Payments cleared on a Thursday or Friday.
+	measure 'Thursday + Friday share' = [Thursday share] + [Friday share]
+		formatString: 0%
+		lineageTag: 5d56f8c7-6106-4042-a33a-5af4b9df5337
+
+	column payment_month
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 1327516e-d21d-4683-8e13-1f5e6566904e
+		sourceColumn: payment_month
+
+	column n_payments
+		dataType: int64
+		lineageTag: 161aaec0-c82d-42b3-a4e3-f957ff7e9b3a
+		sourceColumn: n_payments
+
+	column thursday_share
+		dataType: double
+		formatString: 0%
+		lineageTag: 6e2fe2fe-774d-4120-aa61-f8b0e4e9c578
+		sourceColumn: thursday_share
+
+	column friday_share
+		dataType: double
+		formatString: 0%
+		lineageTag: 4813e202-c209-4ee4-bb41-0d8737a94d4d
+		sourceColumn: friday_share
+
+	/// Payment month as English text (same in every Windows language).
+	column Month = FORMAT(payment_weekday[payment_month], "mmm yyyy", "en-US")
+		lineageTag: 43c95ad4-a82a-463b-958e-0483e8b5d20e
+		sortByColumn: payment_month
+
+	partition payment_weekday = m
+		mode: import
+		source = let Source = Parquet.Document(File.Contents(DataFolder & "payment_weekday.parquet")) in Source
+

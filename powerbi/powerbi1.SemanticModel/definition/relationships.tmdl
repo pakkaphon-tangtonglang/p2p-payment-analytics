@@ -1,0 +1,12 @@
+relationship fact_po_item_vendor_dim_vendor_vendor
+	fromColumn: fact_po_item.vendor
+	toColumn: dim_vendor.vendor
+
+relationship fact_po_item_item_category_dim_category_item_category
+	fromColumn: fact_po_item.item_category
+	toColumn: dim_category.item_category
+
+relationship fact_po_item_create_date_dim_date_Date
+	fromColumn: fact_po_item.create_date
+	toColumn: dim_date.Date
+

@@ -29,3 +29,7 @@ Thumbs.db
 mlruns/
 ~$*.pbix
 .claude/.last_green
+
+# power bi project: local cache (holds data) and per-user settings
+powerbi/**/.pbi/cache.abf
+powerbi/**/.pbi/localSettings.json

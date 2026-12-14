@@ -44,6 +44,7 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 | Weekly 80% intervals (quantile GBM + CQR), 5-week backtest | `dynamic_intervals*.py` | [reports/dynamic_intervals_backtest.md](reports/dynamic_intervals_backtest.md) |
 | Weekly payment-run classifier | `src/p2p/ml/payment_runs.py` | [reports/payment_runs.md](reports/payment_runs.md) |
 | Model-serving API (FastAPI) | `api/main.py`, `src/p2p/ml/serving.py` | below |
+| Power BI dashboard (3 pages: overview, vendors, payment runs) | `powerbi/powerbi1.pbip`, `src/p2p/analysis/powerbi.py` | below |
 | Decisions (definitions locked before results) | [docs/decision-log.md](docs/decision-log.md) | |
 
 ## How the results were kept honest
@@ -91,6 +92,20 @@ python -m p2p.ml.payment_runs_run # weekly run classifier
 ```
 
 The other reports have their own `python -m p2p.ml.<name>_run` (see each module's docstring).
+
+### Dashboard
+
+```bash
+python -m p2p.analysis.powerbi    # star schema -> data/processed/marts/powerbi/*.parquet
+```
+
+Then open `powerbi/powerbi1.pbip` in Power BI Desktop. It is a Power BI project (text files:
+TMDL for the model, PBIR JSON for the pages), so changes show up in a diff. The parquet folder
+is the Power Query parameter `DataFolder` (Home > Transform data > Edit parameters); set it to
+your copy before refreshing. Every number on the pages matches [reports/da.md](reports/da.md),
+[reports/payment_runs.md](reports/payment_runs.md) or `p2p.analysis.powerbi` (tested in
+`tests/test_powerbi.py`). Vendor "usually slow" there is described over the whole log; the
+models use only what was known before each item was created (E5 in the decision log).
 
 ### API
 

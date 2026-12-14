@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "powerbi1"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "1e252823-f695-4ed3-a783-3bde81c9e2b3"
+  }
+}

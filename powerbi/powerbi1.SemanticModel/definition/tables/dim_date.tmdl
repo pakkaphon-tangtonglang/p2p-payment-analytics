@@ -1,0 +1,42 @@
+/// Calendar over the Create dates (whole years).
+table dim_date
+	lineageTag: deaf5fc3-faf2-43cb-ac49-02aa865c9695
+	dataCategory: Time
+
+	column Date
+		isUnique
+		lineageTag: f821074a-751e-4ff4-b1ea-a21a028b6742
+		isNameInferred
+		sourceColumn: [Date]
+
+	column Year
+		lineageTag: d5e7651a-6947-444e-91ea-2319b99378ae
+		isNameInferred
+		sourceColumn: [Year]
+
+	column Month
+		lineageTag: e5802ec3-3a25-4768-9b18-6ddbe5f46e1e
+		isNameInferred
+		sourceColumn: [Month]
+		sortByColumn: MonthStart
+
+	column MonthStart
+		isHidden
+		lineageTag: 1e52ebe0-69c9-4aae-bb31-612034497360
+		isNameInferred
+		sourceColumn: [MonthStart]
+
+	column Weekday
+		lineageTag: ff29defe-0e59-433d-97a1-2d2c7d7d4f39
+		isNameInferred
+		sourceColumn: [Weekday]
+
+	/// Month as English text (same in every Windows language).
+	column 'Month (en)' = FORMAT(dim_date[Date], "mmm yyyy", "en-US")
+		lineageTag: 58d1f3fd-dbee-4877-a4ff-6736e7b0cde7
+		sortByColumn: MonthStart
+
+	partition dim_date = calculated
+		mode: import
+		source = VAR d = CALENDAR(DATE(YEAR(MIN(fact_po_item[create_date])), 1, 1), DATE(YEAR(MAX(fact_po_item[create_date])), 12, 31)) RETURN ADDCOLUMNS(d, "Year", YEAR([Date]), "Month", FORMAT([Date], "mmm yyyy"), "MonthStart", DATE(YEAR([Date]), MONTH([Date]), 1), "Weekday", FORMAT([Date], "ddd"))
+
