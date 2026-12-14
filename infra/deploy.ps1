@@ -19,6 +19,9 @@ $root = Split-Path -Parent $PSScriptRoot
 # through this wrapper: a failed step (e.g. the deployment) must not go on to upload code.
 # tests/test_deploy_script.py fails if a bare az call is added.
 function Invoke-Az {
+  # az writes warnings to stderr; with output redirected, "Stop" turns them into errors.
+  # Only the exit code decides here.
+  $ErrorActionPreference = "Continue"
   $out = & az @args
   if ($LASTEXITCODE -ne 0) { throw "az $($args -join ' ') failed (exit $LASTEXITCODE)" }
   $out
