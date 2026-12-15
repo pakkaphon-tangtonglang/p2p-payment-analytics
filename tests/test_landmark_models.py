@@ -320,6 +320,18 @@ def test_test_tau_falls_back_to_the_longest_followed_horizon() -> None:
         lm.usable_tau(long, _frame(np.array([5.0, 20.0]), np.array([True, False])), 90.0)
 
 
+def test_tau_falls_back_when_few_items_are_still_followed() -> None:
+    # E2 rev.: 100 items, censored in a wave between day 40 and 70 -> G(90) = 0.1 < 0.2
+    rng = np.random.default_rng(4)
+    t = np.concatenate([rng.uniform(40.0, 70.0, 90), np.full(10, 120.0)])
+    event = np.zeros(100, dtype=bool)
+    event[::10] = True
+    frame = _frame(t, event)
+    assert lm.censoring_survival(frame, 90.0) < lm.MIN_CENSORING_SURVIVAL
+    assert lm.censoring_survival(frame, 60.0) >= lm.MIN_CENSORING_SURVIVAL  # wave 2/3 through
+    assert lm.usable_tau(frame, frame, 90.0) == 60.0  # followed to 120, but G(90) is too low
+
+
 def test_time_metrics_skip_horizons_past_the_shortest_category() -> None:
     rng = np.random.default_rng(3)
     n = 400

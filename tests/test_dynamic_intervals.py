@@ -11,6 +11,7 @@ from p2p.ml.dynamic_intervals import (
     conformal_interval,
     cqr_margin,
     days_to_payment,
+    disjoint_by_po,
     group_margins,
     interval_summary,
     item_state,
@@ -121,3 +122,14 @@ def test_week_blocks_cover_every_week_once_in_order() -> None:
     assert [w for b in blocks for w in b] == weeks
     with pytest.raises(ValueError, match="cannot fill"):
         week_blocks(weeks[:3], 4)
+
+
+def test_disjoint_by_po_puts_each_po_on_one_side_at_random() -> None:
+    pos = [f"p{i}" for i in range(400)]
+    train = pd.DataFrame({"purchasing_document": pos * 2, "y": 1.0})  # open in two weeks
+    cal = pd.DataFrame({"purchasing_document": pos[:300], "y": 2.0})  # 300 still open later
+    fit, calibrate = disjoint_by_po(train, cal, 0.5, seed=1)
+    assert not set(fit["purchasing_document"]) & set(calibrate["purchasing_document"])
+    # random over all POs: about half of the calibration POs and half of train's stay
+    assert 0.4 < calibrate["purchasing_document"].nunique() / 300 < 0.6
+    assert 0.4 < fit["purchasing_document"].nunique() / 400 < 0.6

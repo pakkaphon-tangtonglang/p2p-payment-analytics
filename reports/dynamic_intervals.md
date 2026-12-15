@@ -6,51 +6,51 @@ Train: 21 Wednesdays 2018-02-07 to 2018-06-27 (1035121 item-weeks). Calibration:
 
 `median_width_closed` = intervals with both ends within 90 days; `median_width_to_90` = every item, an open end counted to day 90.
 
-| method | cqr_margin_days | coverage_calibration | n | coverage | median_width_closed | share_open_above | median_width_to_90 |
-|---|---|---|---|---|---|---|---|
-| state baseline (no model) | 0.000 | 0.854 | 56008.000 | 0.893 | 69.932 | 0.657 | 61.492 |
-| quantile GBM, no vendor terms | 0.013 | 0.801 | 56008.000 | 0.865 | 52.361 | 0.423 | 49.520 |
-| quantile GBM + vendor terms | 0.186 | 0.802 | 56008.000 | 0.814 | 42.087 | 0.480 | 42.298 |
-| quantile GBM + vendor terms, margin per state | 2.214 | 0.827 | 56008.000 | 0.855 | 50.854 | 0.357 | 48.444 |
+| method | cqr_margin_days | train_rows | calibration_rows | coverage_calibration | n | coverage | median_width_closed | share_open_above | median_width_to_90 |
+|---|---|---|---|---|---|---|---|---|---|
+| state baseline (no model) | 0.000 | 513838 | 59698 | 0.852 | 56008.000 | 0.878 | 69.944 | 0.657 | 61.494 |
+| quantile GBM, no vendor terms | 0.064 | 513838 | 59698 | 0.801 | 56008.000 | 0.862 | 48.575 | 0.479 | 47.820 |
+| quantile GBM + vendor terms | 0.882 | 513838 | 59698 | 0.802 | 56008.000 | 0.793 | 44.690 | 0.382 | 42.583 |
+| quantile GBM + vendor terms, margin per state | 2.427 | 513838 | 59698 | 0.842 | 56008.000 | 0.844 | 50.886 | 0.383 | 48.040 |
 
 ## Width by where the item stands (test)
 
 | method | state | n | coverage | median_width_closed | share_open_above | median_width_to_90 |
 |---|---|---|---|---|---|---|
-| state baseline (no model) | goods received, no invoice | 13371.000 | 0.951 | nan | 1.000 | 61.492 |
+| state baseline (no model) | goods received, no invoice | 13371.000 | 0.951 | nan | 1.000 | 61.494 |
 | state baseline (no model) | invoice 0-2 weeks ago | 11802.000 | 0.968 | nan | 1.000 | 81.519 |
-| state baseline (no model) | invoice 3-7 weeks ago | 12035.000 | 0.772 | 69.932 | 0.000 | 69.932 |
-| state baseline (no model) | invoice 8+ weeks ago | 7195.000 | 0.804 | 42.190 | 0.000 | 42.190 |
-| state baseline (no model) | no invoice yet | 11605.000 | 0.928 | nan | 1.000 | 39.617 |
-| quantile GBM, no vendor terms | goods received, no invoice | 13371.000 | 0.924 | 60.367 | 0.721 | 55.163 |
-| quantile GBM, no vendor terms | invoice 0-2 weeks ago | 11802.000 | 0.838 | 55.497 | 0.144 | 55.792 |
-| quantile GBM, no vendor terms | invoice 3-7 weeks ago | 12035.000 | 0.766 | 55.072 | 0.013 | 55.218 |
-| quantile GBM, no vendor terms | invoice 8+ weeks ago | 7195.000 | 0.864 | 40.894 | 0.076 | 41.457 |
-| quantile GBM, no vendor terms | no invoice yet | 11605.000 | 0.929 | nan | 1.000 | 35.802 |
-| quantile GBM + vendor terms | goods received, no invoice | 13371.000 | 0.950 | nan | 1.000 | 52.721 |
-| quantile GBM + vendor terms | invoice 0-2 weeks ago | 11802.000 | 0.811 | 48.175 | 0.101 | 47.125 |
-| quantile GBM + vendor terms | invoice 3-7 weeks ago | 12035.000 | 0.666 | 42.755 | 0.013 | 42.767 |
-| quantile GBM + vendor terms | invoice 8+ weeks ago | 7195.000 | 0.576 | 32.541 | 0.076 | 34.108 |
-| quantile GBM + vendor terms | no invoice yet | 11605.000 | 0.960 | nan | 1.000 | 37.071 |
-| quantile GBM + vendor terms, margin per state | goods received, no invoice | 13371.000 | 0.870 | 63.805 | 0.471 | 52.535 |
-| quantile GBM + vendor terms, margin per state | invoice 0-2 weeks ago | 11802.000 | 0.846 | 52.281 | 0.117 | 51.168 |
-| quantile GBM + vendor terms, margin per state | invoice 3-7 weeks ago | 12035.000 | 0.773 | 50.084 | 0.013 | 50.089 |
-| quantile GBM + vendor terms, margin per state | invoice 8+ weeks ago | 7195.000 | 0.812 | 44.600 | 0.076 | 45.810 |
-| quantile GBM + vendor terms, margin per state | no invoice yet | 11605.000 | 0.958 | nan | 1.000 | 36.885 |
+| state baseline (no model) | invoice 3-7 weeks ago | 12035.000 | 0.772 | 69.944 | 0.000 | 69.944 |
+| state baseline (no model) | invoice 8+ weeks ago | 7195.000 | 0.687 | 42.039 | 0.000 | 42.039 |
+| state baseline (no model) | no invoice yet | 11605.000 | 0.928 | nan | 1.000 | 40.492 |
+| quantile GBM, no vendor terms | goods received, no invoice | 13371.000 | 0.959 | 66.124 | 0.997 | 56.703 |
+| quantile GBM, no vendor terms | invoice 0-2 weeks ago | 11802.000 | 0.835 | 55.573 | 0.142 | 55.958 |
+| quantile GBM, no vendor terms | invoice 3-7 weeks ago | 12035.000 | 0.734 | 51.144 | 0.008 | 51.242 |
+| quantile GBM, no vendor terms | invoice 8+ weeks ago | 7195.000 | 0.825 | 43.700 | 0.015 | 43.840 |
+| quantile GBM, no vendor terms | no invoice yet | 11605.000 | 0.932 | nan | 1.000 | 37.901 |
+| quantile GBM + vendor terms | goods received, no invoice | 13371.000 | 0.898 | 59.708 | 0.611 | 52.084 |
+| quantile GBM + vendor terms | invoice 0-2 weeks ago | 11802.000 | 0.816 | 52.494 | 0.114 | 51.056 |
+| quantile GBM + vendor terms | invoice 3-7 weeks ago | 12035.000 | 0.649 | 42.435 | 0.020 | 42.327 |
+| quantile GBM + vendor terms | invoice 8+ weeks ago | 7195.000 | 0.523 | 34.602 | 0.007 | 34.605 |
+| quantile GBM + vendor terms | no invoice yet | 11605.000 | 0.966 | nan | 1.000 | 37.160 |
+| quantile GBM + vendor terms, margin per state | goods received, no invoice | 13371.000 | 0.877 | 58.018 | 0.609 | 50.575 |
+| quantile GBM + vendor terms, margin per state | invoice 0-2 weeks ago | 11802.000 | 0.834 | 55.540 | 0.119 | 54.043 |
+| quantile GBM + vendor terms, margin per state | invoice 3-7 weeks ago | 12035.000 | 0.757 | 47.822 | 0.020 | 47.715 |
+| quantile GBM + vendor terms, margin per state | invoice 8+ weeks ago | 7195.000 | 0.755 | 48.939 | 0.008 | 48.941 |
+| quantile GBM + vendor terms, margin per state | no invoice yet | 11605.000 | 0.964 | nan | 1.000 | 36.278 |
 
 ## Examples (test, margin per state; 91 = later than day 90)
 
 | state | from_day | to_day | paid_on_day |
 |---|---|---|---|
-| invoice 8+ weeks ago | 10.554 | 52.867 | 15.644 |
-| invoice 8+ weeks ago | 6.489 | 50.165 | 22.655 |
-| invoice 3-7 weeks ago | 53.092 | 76.915 | 79.958 |
-| goods received, no invoice | 78.054 | 91.000 | 91.000 |
-| invoice 3-7 weeks ago | 4.598 | 54.037 | 9.376 |
-| no invoice yet | 32.739 | 91.000 | 78.633 |
-| invoice 0-2 weeks ago | 1.488 | 65.971 | 1.288 |
-| invoice 0-2 weeks ago | 5.625 | 82.271 | 43.635 |
-| invoice 0-2 weeks ago | 10.121 | 72.098 | 22.656 |
-| goods received, no invoice | 35.596 | 91.000 | 36.578 |
-| goods received, no invoice | 61.762 | 91.000 | 91.000 |
-| goods received, no invoice | 77.309 | 91.000 | 91.000 |
+| invoice 8+ weeks ago | 8.810 | 55.690 | 15.644 |
+| invoice 8+ weeks ago | 2.992 | 51.877 | 22.655 |
+| invoice 3-7 weeks ago | 70.580 | 81.828 | 79.958 |
+| goods received, no invoice | 62.726 | 91.000 | 91.000 |
+| invoice 3-7 weeks ago | 0.000 | 52.180 | 9.376 |
+| no invoice yet | 36.987 | 91.000 | 78.633 |
+| invoice 0-2 weeks ago | 0.000 | 57.987 | 1.288 |
+| invoice 0-2 weeks ago | 6.692 | 84.062 | 43.635 |
+| invoice 0-2 weeks ago | 8.591 | 89.888 | 22.656 |
+| goods received, no invoice | 35.693 | 85.506 | 36.578 |
+| goods received, no invoice | 67.021 | 91.000 | 91.000 |
+| goods received, no invoice | 72.088 | 91.000 | 91.000 |

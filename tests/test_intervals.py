@@ -9,19 +9,24 @@ from p2p.ml import intervals as iv
 DAYS = iv.GRID_DAYS
 
 
-def _frame(t: np.ndarray, paid: np.ndarray) -> pd.DataFrame:
-    return pd.DataFrame({"t": t, "event": paid})
+def _frame(t: np.ndarray, paid: np.ndarray, follow_up: np.ndarray) -> pd.DataFrame:
+    """Observed time and event under administrative censoring at `follow_up`."""
+    return pd.DataFrame(
+        {"t": np.minimum(t, follow_up), "event": paid & (t <= follow_up), "follow_up": follow_up}
+    )
 
 
-def _exponential_cdf(rate: float, n: int) -> np.ndarray:
-    return np.tile(1.0 - np.exp(-rate * DAYS), (n, 1))
+def _exponential_cdf(rate: np.ndarray) -> np.ndarray:
+    return 1.0 - np.exp(-np.outer(rate, DAYS))
 
 
-def _sample(rng: np.random.Generator, n: int, rate: float) -> tuple[np.ndarray, np.ndarray]:
-    """Exponential payment days, censored at an independent uniform follow-up."""
-    time = rng.exponential(1.0 / rate, n)
-    follow_up = rng.uniform(20.0, 120.0, n)
-    return np.minimum(time, follow_up), time <= follow_up
+def _items(rng: np.random.Generator, n: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Item x in {0, 1}; true payment rate depends on x; a quarter never pays (deleted)."""
+    x = rng.integers(0, 2, n)
+    true_rate = np.where(x == 1, 1.0 / 15.0, 1.0 / 60.0)
+    paid = rng.random(n) < 0.75
+    t = np.where(paid, rng.exponential(1.0 / true_rate), np.inf)
+    return x, t, paid
 
 
 def test_pit_reads_the_curve_between_days_and_censors_after_day_90() -> None:
@@ -39,42 +44,61 @@ def test_day_bounds_first_day_or_open() -> None:
 
 def test_a_true_model_needs_no_correction() -> None:
     rng = np.random.default_rng(1)
-    rate, n = 1.0 / 25.0, 6000
-    t, paid = _sample(rng, n, rate)
-    u, observed = iv.pit_values(_exponential_cdf(rate, n), t, paid)
-    curve = iv.pit_curve(u, observed)
-    levels = iv.calibrated_levels(curve)
+    n = 8000
+    rate = np.full(n, 1.0 / 25.0)
+    t = rng.exponential(25.0, n)
+    u, paid90 = iv.pit_values(_exponential_cdf(rate), t, t <= 90.0)
+    levels = iv.conformal_levels(u, paid90)
     assert levels.lo == pytest.approx(0.1, abs=0.02)
-    assert levels.hi == pytest.approx(0.9, abs=0.03)
-    assert iv.estimated_coverage(curve, iv.naive_levels()) == pytest.approx(0.8, abs=0.03)
+    assert levels.hi == pytest.approx(0.9, abs=0.02)
+    assert iv.covered(u, paid90, iv.naive_levels()).mean() == pytest.approx(0.8, abs=0.02)
 
 
-def test_conformal_levels_repair_a_model_that_is_too_optimistic() -> None:
+def test_conformal_repairs_a_model_wrong_in_opposite_ways_for_two_kinds() -> None:
+    """The model is too fast for one kind of item and too slow for the other, and most
+    calibration items are followed less than 90 days (follow-up set by the calendar, as in the
+    log): conformal levels from the fully followed ones still give 80% on the test."""
     rng = np.random.default_rng(2)
-    true_rate, model_rate, n = 1.0 / 40.0, 1.0 / 15.0, 6000  # model thinks payments come fast
-    cdf = _exponential_cdf(model_rate, n)
-    cal_t, cal_paid = _sample(rng, n, true_rate)
-    test_t, test_paid = _sample(rng, n, true_rate)
-    rows, levels = iv.interval_rows(
-        "L0",
-        "cox",
-        cdf,
-        _frame(cal_t, cal_paid),
-        cdf,
-        _frame(test_t, test_paid),
-    )
+    n = 12000
+    x, t, paid = _items(rng, n)
+    model_rate = np.where(x == 1, 1.0 / 40.0, 1.0 / 20.0)  # true: 1/15 and 1/60
+    follow_up = rng.uniform(20.0, 160.0, n)  # calendar: does not depend on x
+    cal = _frame(t, paid, follow_up)
+    test = _frame(t, paid, np.full(n, 200.0))  # every test item fully followed
+    cdf = _exponential_cdf(model_rate)
+    rows, _ = iv.interval_rows("L0", "cox", cdf, cal, cdf, test)
     naive, conformal = rows
-    assert abs(float(naive["coverage_test"]) - 0.8) > 0.1  # the naive interval misses
-    assert float(conformal["coverage_test"]) == pytest.approx(0.8, abs=0.04)
-    # paid later than the model thinks: F_model(t) is high at the real day -> higher levels
-    assert levels.lo > 0.1
+    assert int(conformal["n_calibration"]) < 0.6 * n  # short follow-up left out, not modelled
+    assert float(naive["coverage_test"]) < 0.7  # the model's own 10-90% points miss
+    # at least 80%: "not paid within 90 days" is one point that many items share, so the
+    # levels cannot split it and coverage may come out above 80% (here about 90%)
+    assert float(conformal["coverage_test"]) >= 0.79
+    # the fully followed calibration items stand for the test items (exchangeable)
+    assert float(conformal["coverage_test"]) == pytest.approx(
+        float(conformal["coverage_calibration"]), abs=0.02
+    )
+
+
+def test_items_not_paid_within_90_days_count_correctly() -> None:
+    cdf = np.tile(np.linspace(0.0, 0.9, len(DAYS)), (2, 1))  # F(90) = 0.9
+    u, paid90 = iv.pit_values(cdf, np.array([95.0, 95.0]), np.array([True, False]))
+    assert not paid90.any()
+    # open interval (hi above F(90)) covers "later"; one closing at F(90) does not
+    assert iv.covered(u, paid90, iv.Levels(0.5, 0.95)).all()
+    assert not iv.covered(u, paid90, iv.Levels(0.5, 0.9)).any()
 
 
 def test_unreachable_upper_level_leaves_the_interval_open() -> None:
     rng = np.random.default_rng(3)
     n = 3000
-    t, paid = _sample(rng, n, 1.0 / 25.0)
-    paid = paid & (rng.random(n) < 0.5)  # half never pays (deleted): U never gets to 0.9
-    u, observed = iv.pit_values(_exponential_cdf(1.0 / 25.0, n), t, paid)
-    levels = iv.calibrated_levels(iv.pit_curve(u, observed))
-    assert np.isinf(levels.hi)
+    paid = rng.random(n) < 0.5  # half never pays (deleted): U never gets to 0.9
+    t = np.where(paid, rng.exponential(25.0, n), 200.0)  # followed past day 90
+    cdf = _exponential_cdf(np.full(n, 1.0 / 25.0))
+    u, paid90 = iv.pit_values(cdf, t, paid & (t <= 90))
+    hi = iv.conformal_levels(u, paid90).hi
+    assert np.isinf(iv.day_bounds(cdf, hi)).all()  # no day reaches it: "or later"
+
+
+def test_no_fully_followed_calibration_item_is_an_error() -> None:
+    with pytest.raises(ValueError, match="90 days"):
+        iv.conformal_levels(np.array([]), np.array([], dtype=bool))

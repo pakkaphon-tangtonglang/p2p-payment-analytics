@@ -1,20 +1,28 @@
-"""Payment-day intervals with a coverage that is checked, not assumed (conformal, CiPOT-style).
+"""Payment-day intervals with a coverage that is checked, not assumed (split conformal).
 
 A survival model gives each item a curve F_i(t) = P(paid by day t). Read naively, "between the
 10% and the 90% point of F_i" should hold 80% of payments; it does only if the model is
-calibrated. The fix (Qi et al., "Toward Conditional Distribution Calibration in Survival
-Prediction", 2024; Candes et al. 2023 for the censored setting):
+calibrated. The fix, for answers that stop at day 90 (B10):
 
-1. On a calibration set the model never saw, take each item's PIT value U_i = F_i(t_i).
-   A censored item only tells us U_i >= F_i(c_i), so the distribution of U is estimated with
-   Kaplan-Meier on (U_i, paid_i).
-2. Pick the levels lo, hi that hold COVERAGE of that distribution between them.
-3. The interval of a new item is [first day F_i >= lo, first day F_i >= hi]; when F_i never
-   reaches hi within day 90 the interval is open ("from day X, or later / never").
+1. Censoring here is administrative: every item's follow-up (landmark to the data cutoff) is
+   known, paid or not. On a calibration set the model never saw, keep only the items followed
+   at least 90 days: for them "paid on day t <= 90" or "not paid within 90 days" is known
+   exactly, so no censoring model is needed (Candes, Lei & Ren 2023, "Conformalized survival
+   analysis", with c0 = the 90-day horizon). Selecting on follow-up selects on the calendar
+   date only; the models' inputs hold no date. This assumes the kind of item does not change
+   with the calendar inside the calibration window; if it does, Candes et al. weight each
+   item by 1 / P(followed 90 days | x), which is not done here.
+2. Scores are PIT values U_i = F_i(t_i). An item not paid within 90 days is below any lower
+   level never (its interval reads "from day X, or later") and above the upper level exactly
+   when F_i(90) reaches it (then its interval closes by day 90 and misses).
+3. lo and hi are the conformal order statistics of those scores (each tail <= (1 - COVERAGE)/2,
+   finite-sample correction included); hi = inf leaves every interval open above.
+4. The interval of a new item is [first day F_i >= lo, first day F_i >= hi]; when F_i never
+   reaches hi within day 90 it reads "from day X, or later / never".
 
-Coverage on the test is estimated the same way (Kaplan-Meier of the test PIT values), so
-censored items count without being treated as paid or as unpaid. Days stop at 90 (B10):
-a payment after day 90 is censored at day 90.
+Coverage on the test is counted the same way, on the test items followed at least 90 days.
+The old estimate (Kaplan-Meier over PIT values) assumed the censoring point in U-space is
+independent of U, which fails exactly when the model is miscalibrated for some items.
 """
 
 from dataclasses import dataclass
@@ -26,7 +34,6 @@ import pandas as pd
 from p2p.ml.landmark_models import AFT_PENALIZER, LandmarkData, with_category_flag
 from p2p.ml.signal_check import COX_PENALIZER, MAE_HORIZON
 from p2p.ml.survival_adapters import (
-    StepCurve,
     aft_best,
     cox_stratified,
     km_curve,
@@ -78,8 +85,8 @@ def survival_on_grid(model: str, data: LandmarkData, days: FloatArray = GRID_DAY
 def pit_values(
     cdf: FloatArray, t: FloatArray, paid: BoolArray, days: FloatArray = GRID_DAYS
 ) -> tuple[FloatArray, BoolArray]:
-    """U_i = F_i(t_i), linear between whole days; past the last day the item is censored
-    there (B10). Returns (U, observed)."""
+    """U_i = F_i(t_i), linear between whole days; past the last day U_i = F_i(90) and the
+    item counts as not paid within 90 days (B10). Returns (U, paid within 90 days)."""
     last = float(days[-1])
     observed = paid & (t <= last)
     clipped = np.clip(t, 0.0, last)
@@ -91,20 +98,10 @@ def pit_values(
     return u, observed
 
 
-def pit_curve(u: FloatArray, observed: BoolArray) -> StepCurve:
-    """Kaplan-Meier survival of U: P(U > u), censored items count as U >= their value."""
-    return km_curve(u, observed)
-
-
-def _before(curve: StepCurve, u: float) -> float:
-    """P(U >= u) = the survival just before u."""
-    return float(curve.at(np.array([np.nextafter(u, -np.inf)]))[0])
-
-
-def cdf_quantile(curve: StepCurve, p: float) -> float:
-    """Smallest u with P(U <= u) >= p; inf when the curve never gets there."""
-    reached = (1.0 - curve.heights) >= p - 1e-12
-    return float(curve.times[reached.argmax()]) if reached.any() else float("inf")
+FOLLOW_UP_DAYS = float(MAE_HORIZON)  # c0: followed this long = outcome known to day 90
+# "just above F_i(90)": larger than day_bounds' 1e-12 tolerance, so an upper level set by an
+# unpaid item leaves that item's interval open
+OPEN_ABOVE_NUDGE = 1e-9
 
 
 @dataclass(frozen=True)
@@ -113,21 +110,43 @@ class Levels:
     hi: float  # inf: the interval stays open above
 
 
-def calibrated_levels(curve: StepCurve, coverage: float = COVERAGE) -> Levels:
-    tail = (1.0 - coverage) / 2.0
-    return Levels(cdf_quantile(curve, tail), cdf_quantile(curve, 1.0 - tail))
-
-
 def naive_levels(coverage: float = COVERAGE) -> Levels:
     """What the model's own curve promises: its tail and 1 - tail points."""
     tail = (1.0 - coverage) / 2.0
     return Levels(tail, 1.0 - tail)
 
 
-def estimated_coverage(curve: StepCurve, levels: Levels) -> float:
-    """P(lo <= U <= hi) under the Kaplan-Meier of U (hi = inf: P(U >= lo))."""
-    upper = 0.0 if np.isinf(levels.hi) else float(curve.at(np.array([levels.hi]))[0])
-    return _before(curve, levels.lo) - upper
+def _scores(u: FloatArray, paid90: BoolArray) -> tuple[FloatArray, FloatArray]:
+    """(lower-side, upper-side) scores. Not paid within 90 days: never below a lower level;
+    above an upper level when F_i(90) reaches it, so just above F_i(90)."""
+    return np.where(paid90, u, np.inf), np.where(paid90, u, u + OPEN_ABOVE_NUDGE)
+
+
+def conformal_levels(u: FloatArray, paid90: BoolArray, coverage: float = COVERAGE) -> Levels:
+    """Split-conformal levels from fully followed calibration items: P(U < lo) and
+    P(U > hi) are each at most (1 - coverage) / 2 for an exchangeable new item."""
+    n = len(u)
+    if n == 0:
+        msg = "no calibration item is followed the full 90 days"
+        raise ValueError(msg)
+    tail = (1.0 - coverage) / 2.0
+    low_scores, high_scores = (np.sort(s) for s in _scores(u, paid90))
+    k_lo = int(np.floor(tail * (n + 1)))
+    k_hi = int(np.ceil((1.0 - tail) * (n + 1)))
+    lo = float(low_scores[k_lo - 1]) if k_lo >= 1 else 0.0
+    hi = float(high_scores[k_hi - 1]) if k_hi <= n else float("inf")
+    return Levels(min(lo, 1.0), hi)
+
+
+def covered(u: FloatArray, paid90: BoolArray, levels: Levels) -> BoolArray:
+    """Per fully followed item: is its outcome inside the interval the levels give it?"""
+    low_scores, high_scores = _scores(u, paid90)
+    return (low_scores >= levels.lo) & (high_scores <= levels.hi)
+
+
+def followed(follow_up: FloatArray) -> BoolArray:
+    """Items whose outcome within 90 days is known: followed at least FOLLOW_UP_DAYS."""
+    return follow_up >= FOLLOW_UP_DAYS
 
 
 def day_bounds(cdf: FloatArray, level: float, days: FloatArray = GRID_DAYS) -> FloatArray:
@@ -145,6 +164,7 @@ INTERVAL_COLUMNS = [
     "hi",
     "n_calibration",
     "n_test",
+    "n_test_followed",
     "coverage_calibration",
     "coverage_test",
     "median_width_days",
@@ -161,15 +181,19 @@ def interval_rows(
     test: pd.DataFrame,
     coverage: float = COVERAGE,
 ) -> tuple[list[dict[str, object]], Levels]:
-    """Naive and conformal levels, their estimated coverage on calibration and test."""
-    u_cal, obs_cal = pit_values(
-        cdf_cal, cal["t"].to_numpy(dtype=float), cal["event"].to_numpy(dtype=bool)
-    )
-    u_test, obs_test = pit_values(
-        cdf_test, test["t"].to_numpy(dtype=float), test["event"].to_numpy(dtype=bool)
-    )
-    curve_cal, curve_test = pit_curve(u_cal, obs_cal), pit_curve(u_test, obs_test)
-    conformal = calibrated_levels(curve_cal, coverage)
+    """Naive and conformal levels and their coverage on the fully followed items of the
+    calibration and test sets. Both frames need `t`, `event` and `follow_up` (days from the
+    landmark to the set's cutoff)."""
+    sets: dict[str, tuple[FloatArray, BoolArray]] = {}
+    for name, cdf, frame in (("cal", cdf_cal, cal), ("test", cdf_test, test)):
+        keep = followed(frame["follow_up"].to_numpy(dtype=float))
+        u, paid90 = pit_values(
+            cdf[keep],
+            frame["t"].to_numpy(dtype=float)[keep],
+            frame["event"].to_numpy(dtype=bool)[keep],
+        )
+        sets[name] = (u, paid90)
+    conformal = conformal_levels(sets["cal"][0], sets["cal"][1], coverage)
     rows: list[dict[str, object]] = []
     for name, levels in (("model's own", naive_levels(coverage)), ("conformal", conformal)):
         lower = day_bounds(cdf_test, levels.lo)
@@ -177,6 +201,7 @@ def interval_rows(
             np.full(len(test), np.inf) if np.isinf(levels.hi) else day_bounds(cdf_test, levels.hi)
         )
         finite = np.isfinite(upper) & np.isfinite(lower)
+        test_hits = covered(sets["test"][0], sets["test"][1], levels)
         rows.append(
             {
                 "landmark": landmark,
@@ -184,10 +209,13 @@ def interval_rows(
                 "levels": name,
                 "lo": levels.lo,
                 "hi": levels.hi,
-                "n_calibration": len(cal),
+                "n_calibration": len(sets["cal"][0]),
                 "n_test": len(test),
-                "coverage_calibration": estimated_coverage(curve_cal, levels),
-                "coverage_test": estimated_coverage(curve_test, levels),
+                "n_test_followed": len(test_hits),
+                "coverage_calibration": float(
+                    covered(sets["cal"][0], sets["cal"][1], levels).mean()
+                ),
+                "coverage_test": float(test_hits.mean()) if len(test_hits) else float("nan"),
                 "median_width_days": float(np.median(upper[finite] - lower[finite]))
                 if finite.any()
                 else float("nan"),

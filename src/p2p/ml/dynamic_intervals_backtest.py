@@ -25,6 +25,7 @@ from p2p.ml.dynamic_intervals import (
     HORIZON_DAYS,
     conformal_interval,
     cqr_margin,
+    disjoint_by_po,
     group_margins,
     interval_summary,
     split_by_po,
@@ -33,6 +34,8 @@ from p2p.ml.dynamic_intervals import (
 from p2p.ml.dynamic_intervals_run import (
     CALIBRATION_FIRST,
     CALIBRATION_LAST,
+    DISJOINT_CAL_SHARE,
+    DISJOINT_SEED,
     MONDRIAN,
     TEST_SNAPSHOT,
     evaluate,
@@ -80,22 +83,27 @@ def fold_weeks(
 def cross_week_evaluate(
     followed: pd.DataFrame, test: pd.DataFrame
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """GBM + vendor terms, calibrated by cross-fitting over week blocks: each followed row is
-    scored by a model fit without its block of weeks; the test by one fit on all of them."""
+    """GBM + vendor terms, calibrated by cross-fitting over week blocks: the POs are split
+    at random into a fit half and a calibration half (E9); each calibration row is scored by
+    a model fit on the fit half of the other blocks, the test by one fit on the whole fit
+    half. No item is on both sides, and no calibration week is in its own model."""
     categories = {c: sorted(followed[c].astype(str).unique().tolist()) for c in CATEGORICAL}
-    low = np.zeros(len(followed))
-    high = np.zeros(len(followed))
+    fit_half, cal_half = disjoint_by_po(followed, followed, DISJOINT_CAL_SHARE, DISJOINT_SEED)
+    low = np.zeros(len(cal_half))
+    high = np.zeros(len(cal_half))
     weeks = sorted(pd.Series(followed["snapshot"]).drop_duplicates().tolist())
     for block in week_blocks(weeks, N_BLOCKS):
-        held = followed["snapshot"].isin(block).to_numpy()
+        held = cal_half["snapshot"].isin(block).to_numpy()
+        fit_rows = ~fit_half["snapshot"].isin(block).to_numpy()
         ((block_low, block_high),) = gbm_bounds(
-            followed.loc[~held].reset_index(drop=True),
-            [followed.loc[held].reset_index(drop=True)],
+            fit_half.loc[fit_rows].reset_index(drop=True),
+            [cal_half.loc[held].reset_index(drop=True)],
             categories,
             [],
         )
         low[held], high[held] = block_low, block_high
-    ((test_low, test_high),) = gbm_bounds(followed, [test], categories, [])
+    ((test_low, test_high),) = gbm_bounds(fit_half, [test], categories, [])
+    followed = cal_half
     y_cal = followed["y"].to_numpy(dtype=float)
     y_test = test["y"].to_numpy(dtype=float)
     margins = group_margins(low, high, y_cal, followed["state"], COVERAGE)
@@ -150,8 +158,8 @@ def main() -> None:
     def run_fold(
         label: str, train: pd.DataFrame, cal: pd.DataFrame, test: pd.DataFrame, scheme: str
     ) -> None:
-        fold_overall, fold_state = evaluate(train, cal, test)
-        tag = {"test_week": label, "calibration": scheme, "train_rows": len(train)}
+        fold_overall, fold_state = evaluate(train, cal, test, split_pos=scheme != BY_PO)
+        tag = {"test_week": label, "calibration": scheme}
         overall.append(pd.DataFrame(fold_overall).assign(**tag))
         by_state.append(pd.DataFrame(fold_state).assign(**tag))
 
@@ -162,7 +170,7 @@ def main() -> None:
     def cross(label: str, weeks: list[pd.Timestamp], test: pd.DataFrame) -> None:
         followed = rows.loc[rows["snapshot"].isin(weeks)].reset_index(drop=True)
         fold_overall, fold_state = cross_week_evaluate(followed, test)
-        tag = {"test_week": label, "calibration": CROSS, "train_rows": len(followed)}
+        tag = {"test_week": label, "calibration": CROSS}
         overall.append(pd.DataFrame(fold_overall).assign(**tag))
         by_state.append(pd.DataFrame(fold_state).assign(**tag))
 
@@ -207,6 +215,15 @@ def main() -> None:
         width_to_90_min=("median_width_to_90", "min"),
         width_to_90_max=("median_width_to_90", "max"),
     )
+    # M5: a method is chosen on the pre-T folds only; the after-T week is read, not used
+    pre_t = folds.loc[~folds["test_week"].str.contains("after T")]
+    pre_t_summary = pre_t.groupby(["calibration", "method"], sort=False).agg(
+        folds=("coverage", "size"),
+        coverage_mean=("coverage", "mean"),
+        coverage_min=("coverage", "min"),
+        coverage_max=("coverage", "max"),
+        width_to_90_mean=("median_width_to_90", "mean"),
+    )
     per_fold = folds.loc[
         folds["method"].isin(SHOWN),
         ["test_week", "calibration", "method", "train_rows", "coverage", "median_width_to_90"],
@@ -239,7 +256,20 @@ def main() -> None:
         "mean over all items paid before T: one number, the same in every fold. Methods as in "
         "`dynamic_intervals.md`; 80% asked.",
         "",
-        "## Over the folds",
+        f"`{LATEST}` and `{CROSS}` (E9): the POs are split at random into two halves, one to "
+        "fit and one to calibrate, so no item is on both sides. The same open item a week "
+        "later has the same payment day shifted by 7: a model fit on it would have seen the "
+        "calibration answer, the scores would come out too small and coverage short. In use "
+        "the train weeks end 90 days before the week scored, so there it cannot happen. "
+        "Dropping only the shared POs from train was tried and rejected: it keeps the items "
+        "paid quickly and biased the model (coverage fell). The folds share most open items, "
+        "so they are not independent draws: read the range, not only the mean.",
+        "",
+        "## Pre-T folds only (where a method may be chosen)",
+        "",
+        markdown_table(pre_t_summary.reset_index()),
+        "",
+        "## Over all folds (the after-T week included: read, do not choose on it)",
         "",
         markdown_table(summary.reset_index()),
         "",

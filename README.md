@@ -21,11 +21,11 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 - **บริษัทจ่ายเงินเป็นรอบรายสัปดาห์ (ส่วนใหญ่วันพฤหัส บางเดือนย้ายไปวันศุกร์):** โมเดลที่ทายทุกวันพุธว่า
   "ใบไหนจะทันรอบนี้" ได้ AUC 0.93 เทียบกับ 0.81 ของตารางที่ดูแค่สถานะเอกสาร แต่ผลรายสัปดาห์
   แกว่งมาก และพลาดช่วงปีใหม่
-- **ประวัติของ vendor ทายเวลาจ่ายได้ดีพอๆ กับโมเดล survival หรือดีกว่า ยกเว้นตอนรับของ:** แค่ดูว่า
-  vendor เจ้านี้เคยได้เงินเร็วแค่ไหน ได้ C 0.83 เทียบกับโมเดล 0.80 (ตอนสร้าง PO) แต่ตอนรับของโมเดลเรียงลำดับดีกว่า
-  (0.78 กับ 0.74) ส่วนความคลาดเคลื่อนของรายการที่จ่ายแล้ว ประวัติ vendor พลาดน้อยกว่าทุกจุด (10 กับ 20 วันตอนสร้าง PO)
+- **ประวัติของ vendor ทายเวลาจ่ายได้ดีกว่าโมเดล survival ทุกจุด:** แค่ดูว่า vendor เจ้านี้เคยได้เงินเร็วแค่ไหน
+  ได้ C 0.90 เทียบกับโมเดล 0.81 (ตอนสร้าง PO) 0.87 กับ 0.78 (ตอนรับของ) และ 0.82 กับ 0.79 (ตอนได้ใบแจ้งหนี้)
+  ส่วนความคลาดเคลื่อนของรายการที่จ่ายแล้ว ประวัติ vendor พลาดน้อยกว่าทุกจุด (10 กับ 20 วันตอนสร้าง PO)
   ถ้าตอนเลือกโมเดลมี baseline นี้ด้วย กฎการเลือกจะเลือกประวัติ vendor ทุกจุด ช่วง 80% ของวันจ่ายแบบอัปเดตทุกสัปดาห์
-  กว้างราว 7 สัปดาห์ (นับถึงวันที่ 90 และราว 1 ใน 3 ช่วงเปิดด้านบน)
+  กว้างราว 8 สัปดาห์ (นับถึงวันที่ 90 · แคบกว่าตารางตามสถานะเอกสารแค่ราว 4 วัน และราว 2 ใน 5 ช่วงเปิดด้านบน)
 - **การเตือน (alarm) ยังไม่คุ้ม:** กฎที่ใช้อยู่เตือน 4 ใบ ช้าจริงราว 1 ใบ ส่วน alarm จากโมเดล
   ดูเหมือนประหยัดเวลา แต่ 79% ไปตกที่ vendor ที่ช้าเป็นปกติ ถ้านับเฉพาะใบที่ช้าผิดปกติจริง
   แทบทุกแบบขาดทุน สิ่งที่ควรทำก่อนคือตรวจสัญญาของ vendor กลุ่มนี้
@@ -63,18 +63,18 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
   replaces Kaplan-Meier only when the bootstrap CI of its gain is above 0 in both folds) and the
   cost assumptions were written down before the models were fit. Some were changed or added
   after seeing results, and the decision log says which: the signal-check rule (C1) after every
-  landmark failed it, and E1-E5 ([docs/decision-log.md](docs/decision-log.md)).
+  landmark failed it, and E1-E9 ([docs/decision-log.md](docs/decision-log.md)).
 - **What was found wrong later, and kept in.** An independent review showed that the main
   test's baseline (Kaplan-Meier per category, C 0.51) was too weak: the vendor's own history
-  matches or beats the selected models ([reports/vendor_baseline.md](reports/vendor_baseline.md)),
+  beats the selected models at every landmark ([reports/vendor_baseline.md](reports/vendor_baseline.md)),
   and on the selection folds the selection rule would have picked it at every landmark
   ([reports/vendor_baseline_folds.md](reports/vendor_baseline_folds.md)),
   and the alarm savings come from vendors that are usually slow (on at least half of their past items)
   ([reports/terms_alarms.md](reports/terms_alarms.md)). Both are reported as found; the served
   models were not swapped after seeing the test.
 - **Validation reused.** The test period follows items about 99 days, too short to see the
-  75th-percentile day (112 days), so alarms and intervals are reported on fold 3, which also took
-  part in model selection.
+  75th-percentile day (112 days), so alarms are reported on fold 3, which also took part in
+  model selection. Intervals are checked on the few test items followed 90 days.
 - **Answers stop at 90 days.** About 0.6 of 2-way items and 0.2 of after-GR items are never
   paid, so the models answer "P(paid within 30/60/90 days)" and do not report medians past day 90.
 - **Checks, not prose.** Ruff, pyright strict, import-linter layer contracts, sqlfluff and
@@ -162,16 +162,16 @@ threshold is 1.0 and it can never fire), the three features that push
 the prediction most (coefficient × distance from the train mean, the exact SHAP value of a
 linear predictor), any worklist rule the "today" fields trigger, and notes on what the answer
 could not use (a vendor with no history gets the average vendor). When `history` and the model
-disagree, trust `history` for the payment time: it did better on the test at L0 and L2 and on
-paid items everywhere ([reports/vendor_baseline.md](reports/vendor_baseline.md)); the model block
-is kept for its reasons and its P(slow). The interval's levels were
-calibrated for a model fit before 2018-07-27 and reused for the served fit before T, so the
-75–83% test coverage in [reports/intervals.md](reports/intervals.md) belongs to that earlier
-fit, not exactly to this one. Most of these intervals are open above ("day X or later": three in
-four at L0), and the conformal step lowered test coverage at L0 and L1 (0.755 and 0.773, against
-0.834 and 0.837 for the model's own 10-90% points). A likely cause: the calibration items (fold 3,
-created from 2018-07-27 and followed only to T = 2018-10-11) can be followed at most 76 days, so
-no unpaid one is seen to day 90 and the upper level rests on the Kaplan-Meier tail. The alarm thresholds were likewise tuned on fold 2 and reused for the fit before T;
+disagree, trust `history` for the payment time: it did better on the test at every landmark,
+in ordering and on paid items ([reports/vendor_baseline.md](reports/vendor_baseline.md)); the model block
+is kept for its reasons and its P(slow). The interval's levels are split-conformal
+(Candès, Lei & Ren 2023): calibrated on items followed at least 90 days before T, for a model fit
+before 2018-05-19 (the only way to have such items before T), and reused for the served fit before
+T, so the test coverage in [reports/intervals.md](reports/intervals.md) belongs to that earlier
+fit, not exactly to this one. Counted on the test items followed 90 days (POs created in the
+first days after T), the 80% intervals held 0.80 of outcomes at L0 (6,418 items), 0.77 at L1
+(1,613) and 0.81 at L2 (only 210), against 0.93 / 0.89 / 0.77 for the model's own 10-90% points.
+About two in three L0 intervals are open above ("day X or later"). The alarm thresholds were likewise tuned on fold 2 and reused for the fit before T;
 in fold 2, most train items had no vendor history yet (a label appears on the category's P75
 day, 112 to 129 days after the order), which may be why the L0 threshold came out at 1.0. The API reads each vendor's history from one table
 frozen at T, while the main test read it as of each item; scored the deployed way, the test C

@@ -4,7 +4,8 @@ Train = 3-way items created before T, as of T (as the main test). Per landmark t
 selection is refit and turned into plain numbers; the build stops unless the numbers
 reproduce the fitted model's P(paid within 30/60/90 days) on every train row.
 Alarm thresholds = the fold-2 tuned ones (decision log E3); interval levels = the conformal
-levels of intervals.py (calibrated with the fold-3 model, an approximation for this refit).
+levels of intervals.py (calibrated with a model fit before the fold-2 cutoff, an
+approximation for this refit).
 Vendor history = what was known at T. Needs reports/models_selection.parquet,
 reports/alarms_thresholds.parquet and reports/intervals.parquet. Run from the project root:
     python -m p2p.ml.serving_build

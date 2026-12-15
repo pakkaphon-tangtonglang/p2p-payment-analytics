@@ -157,8 +157,8 @@ def main() -> None:
     table = run(read_events(EVENTS_PARQUET), bundle)
     REPORT_MD.write_text(
         "# The served bundle on the main test, as tested and as deployed\n\n"
-        "Same test rows and model as the main test, Uno C at the main test's tau (90; 60 at "
-        "L2, where a category is followed less than 90 days) and MAE-PO clipped at day 90. The "
+        "Same test rows and model as the main test, Uno C at the main test's tau (column "
+        "`tau`: the longest horizon still scorable under E7) and MAE-PO clipped at day 90. The "
         "bundle reads medians on whole days, as the API does, so the *as tested* MAE-PO differs "
         "from reports/models.md by up to 0.12 day: compare the two rows of each landmark here, "
         "not across reports. *as tested*: the vendor's slow rate and GR lag norm as of each "

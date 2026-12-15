@@ -88,3 +88,20 @@ decided after the results, and says so. Each line: what was chosen, and why.
   vendors with at least 30 train items at the landmark, else the category's), because on the
   selection folds the selection rule would have picked it at every landmark. The selected
   models stay in the answer for reasons, P(slow) and the interval. Decided after the test.
+- **E7** (2026-12-15, audit round 3, the user asked for the research-based fix) E2 gets a
+  second condition: a horizon is scored only while the scored set's censoring survival
+  G(h) >= 0.2 (no IPCW weight above 5). At day 90 the test had 441 of 40,754 L1 items still
+  followed (1/G = 28.5), so a few hundred late items carried Uno's C, AUC and Brier. The main
+  test now uses tau = 60 at every landmark (as the selection folds did). Changed after seeing
+  the test; the selection is untouched (it never used the test).
+- **E8** (2026-12-15, same) Interval levels (B4 rev. intervals) are split-conformal on
+  calibration items followed at least 90 days from their landmark (Candes, Lei & Ren 2023,
+  c0 = the B10 horizon), not Kaplan-Meier over PIT values, which assumed the censoring point
+  in PIT space is independent of the PIT. Fold 3 is followed at most 76 days, so the model is
+  now fit before the fold-2 cutoff and calibrated on items from it to T. Test coverage counts
+  only test items followed 90 days.
+- **E9** (2026-12-15, same) Weekly intervals: train and calibration rows come from two random,
+  disjoint halves of the POs (train weeks still before calibration weeks), because the same
+  open item a week later carries the same payment day. Dropping only the shared POs from train
+  was tried and rejected: it kept the quickly paid items and biased the model. Methods are
+  compared on the pre-T folds; the after-T week is read, not used to choose.

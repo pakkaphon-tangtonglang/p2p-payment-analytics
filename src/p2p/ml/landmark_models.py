@@ -61,7 +61,12 @@ IntArray = npt.NDArray[np.int64]
 
 HORIZONS = np.array([30.0, 60.0, 90.0])  # B10: the only times the models answer
 FOLD_TAU = 60.0  # C1 / C6
-TEST_TAU = 90.0  # B4 rev. 1.1
+TEST_TAU = 90.0  # B4 rev. 1.1: preferred; usable_tau may fall back
+# E2 rev. 2026-12-15 (audit round 3, M1): a horizon is scored only while the scored set's
+# censoring survival G(h) >= 0.2, i.e. no IPCW weight above 5. Past that a few hundred late
+# items carry Uno's C, AUC and Brier (L1 day 90: 441 of 40,754 at risk, 1/G = 28.5). sksurv's
+# guide: keep P(censored after tau) clearly above 0, conservatively near the 80th percentile.
+MIN_CENSORING_SURVIVAL = 0.2
 SELECTION_FOLDS = (2, 3)  # C6: a model must win in both
 CANDIDATES = ("km", "cox", "aft", "xgbse")  # simplest first (C4)
 PAIRS = tuple(
@@ -343,9 +348,27 @@ def check_follow_up(train: pd.DataFrame, evaluate: pd.DataFrame, tau: float) -> 
             raise ValueError(msg)
 
 
+def censoring_survival(frame: pd.DataFrame, horizon: float) -> float:
+    """G(horizon): Kaplan-Meier of the censoring times of `frame` (0 when it reaches 0)."""
+    t = frame["t"].to_numpy(dtype=float)
+    event = frame["event"].to_numpy(dtype=bool)
+    try:
+        weight = float(inverse_censoring_weights(t, event, np.array([horizon]))[0])
+    except ValueError:  # sksurv refuses a censoring survival of 0
+        return 0.0
+    return 1.0 / weight if np.isfinite(weight) and weight > 0 else 0.0
+
+
+def scorable(frame: pd.DataFrame, horizon: float) -> bool:
+    """E2 rev.: every category followed past `horizon` and G(horizon) >= the minimum."""
+    followed = float(frame.groupby("item_category")["t"].max().min()) >= horizon
+    return followed and censoring_survival(frame, horizon) >= MIN_CENSORING_SURVIVAL
+
+
 def usable_tau(train: pd.DataFrame, evaluate: pd.DataFrame, preferred: float) -> float:
-    """`preferred` if every category of both sets is followed that long, else the largest
-    horizon that is (L1/L2 start later, so their test follow-up is shorter than L0's)."""
+    """`preferred` if every category of both sets is followed that long and the scored set
+    still has G(tau) >= MIN_CENSORING_SURVIVAL, else the largest horizon that does (L1/L2
+    start later, so their test follow-up is shorter than L0's)."""
     shortest = min(
         float(frame.groupby("item_category")["t"].max().min()) for frame in (train, evaluate)
     )
@@ -353,7 +376,11 @@ def usable_tau(train: pd.DataFrame, evaluate: pd.DataFrame, preferred: float) ->
     if len(fitting) == 0:
         msg = f"follow-up {shortest:.1f} days is shorter than every horizon {HORIZONS.tolist()}"
         raise ValueError(msg)
-    return max(fitting)
+    weighted = [h for h in fitting if censoring_survival(evaluate, h) >= MIN_CENSORING_SURVIVAL]
+    if len(weighted) == 0:
+        msg = f"censoring survival below {MIN_CENSORING_SURVIVAL} at every horizon {fitting}"
+        raise ValueError(msg)
+    return max(weighted)
 
 
 def make_reference(train: pd.DataFrame, evaluate: pd.DataFrame, tau: float) -> Reference:
@@ -630,10 +657,17 @@ TEST_METRIC_COLUMNS = [
 
 
 def time_metrics(test: pd.DataFrame, prediction: SurvivalPrediction) -> dict[str, float]:
-    """AUC/Brier at each horizon inside the follow-up of every test category (else NaN):
-    a category followed 79 days cannot score day 90."""
+    """AUC/Brier at each horizon inside the follow-up of every test category and with
+    G(h) >= MIN_CENSORING_SURVIVAL (else NaN): a category followed 79 days cannot score day
+    90, and neither can a set where only a few hundred items are still followed."""
     test_time = test["t"].to_numpy(dtype=float)
-    usable = float(test.groupby("item_category")["t"].max().min()) > HORIZONS
+    longest = float(test.groupby("item_category")["t"].max().min())
+    usable = np.array(
+        [
+            longest > h and censoring_survival(test, float(h)) >= MIN_CENSORING_SURVIVAL
+            for h in HORIZONS
+        ]
+    )
     out = {f"{kind}_{int(h)}": float("nan") for kind in ("auc", "brier") for h in HORIZONS}
     metrics = auc_and_brier(
         test_time,

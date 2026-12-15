@@ -36,17 +36,17 @@ the head of accounts payable. Every number links to a report in `reports/`.*
   the 13 weeks, the median week has 58% of listed items paid and finds 48% of the paid ones
   (the week with the best recall: 63% and 71%; two weeks found almost none). It failed in the year-end weeks, when the run moved: the real run
   calendar, which AP knows in advance, should be an input. *(reports/payment_runs.md)*
-- **Payment time: the vendor's own history matches or beats the models, except in ordering at
-  goods receipt.** Looking up how fast this vendor's past items were paid orders items better
-  than the selected survival models at order creation and at invoice (concordance 0.83 against
-  0.80, and 0.82 against 0.79); at goods receipt the model orders better (0.78 against 0.74, though not clearly once
-  vendors are resampled: that interval includes 0). On
+- **Payment time: the vendor's own history beats the models.** Looking up how fast this
+  vendor's past items were paid orders items better than the selected survival models at every
+  stage (concordance to day 60: 0.90 against 0.81 at order creation, 0.87 against 0.78 at goods
+  receipt, 0.82 against 0.79 at invoice; the first two hold when vendors are resampled). On
   items paid within 90 days it misses by fewer days at every stage (10 against 20, 9 against 14,
   10 against 12 days). On the selection periods the selection rule would have picked the
   vendor's history had it been a candidate. Neither can promise a date: the weekly 80% range is
-  about seven weeks wide counting only to day 90, about one in three ranges is open above ("day X or
-  later"), and the methods that re-calibrate per item state averaged about 80% coverage over the five
-  weeks (single weeks 73-89%; the weeks share most open items, so this is not five independent
+  about eight weeks wide counting only to day 90 (57 days on average, against 61 for a lookup
+  of the item's state with no model), and about two in five ranges are open above ("day X or
+  later"). The method that re-calibrates per item state on the latest two weeks held about 80%
+  (78-84% in single weeks; the weeks share most open items, so this is not five independent
   checks).
   *(reports/vendor_baseline.md, reports/vendor_baseline_folds.md,
   reports/dynamic_intervals_backtest.md)*

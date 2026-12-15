@@ -19,6 +19,7 @@ from p2p.ml.landmark_models import (
     FOLD_TAU,
     HORIZONS,
     MAE_HORIZON,
+    MIN_CENSORING_SURVIVAL,
     N_BOOTSTRAP,
     SELECTION_FOLDS,
     TEST_TAU,
@@ -150,11 +151,14 @@ def write_report(
         "## Main test (reported once, after selection)",
         "",
         f"Train = 3-way items created before T, as of T. Test = POs created from T, followed to"
-        f" the log's end. Uno's C at tau = {TEST_TAU:.0f}, or for L1/L2 the longest of"
-        " 30/60/90 days the test follows (column `tau`); AUC and Brier at"
-        f" {', '.join(str(int(h)) for h in HORIZONS)} days (90 = sensitivity, B4); NaN = the"
-        " horizon is past the test follow-up. `within_7_paid` = paid items (t <= 90) whose"
-        " clipped median is within 7 days.",
+        f" the log's end. Uno's C at tau = the longest of 30/60/90 days (at most {TEST_TAU:.0f})"
+        " that every test category is followed and where the test's censoring survival is"
+        f" still >= {MIN_CENSORING_SURVIVAL} (E7: no IPCW weight above"
+        f" {1 / MIN_CENSORING_SURVIVAL:.0f}; at day 90 only a few hundred L1/L2 items are still"
+        " followed); column `tau`. AUC and Brier at"
+        f" {', '.join(str(int(h)) for h in HORIZONS)} days under the same rule; NaN = not"
+        " scorable. `within_7_paid` = paid items (t <= 90) whose clipped median is within 7"
+        " days.",
         "",
         markdown_table(test_metrics),
         "",

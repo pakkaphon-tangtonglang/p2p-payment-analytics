@@ -126,6 +126,28 @@ def split_by_po(
     return rows.loc[~in_cal].reset_index(drop=True), rows.loc[in_cal].reset_index(drop=True)
 
 
+def disjoint_by_po(
+    train: pd.DataFrame, cal: pd.DataFrame, cal_share: float, seed: int
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Train and calibration rows from two random, disjoint groups of POs (train weeks still
+    before calibration weeks). An item open in train week w and calibration week w + 7 has
+    the same payment day shifted by 7: fit on it, the model has seen the calibration answer,
+    the scores come out too small and coverage falls short. Dropping only the shared POs from
+    train would leave the items that were paid quickly (open items reach the calibration
+    weeks), so the groups are drawn at random over every PO: neither side is biased."""
+    documents = np.sort(
+        pd.concat([train["purchasing_document"], cal["purchasing_document"]]).unique()
+    )
+    rng = np.random.default_rng(seed)
+    to_cal = documents[rng.random(len(documents)) < cal_share]
+    in_cal_train = train["purchasing_document"].isin(to_cal).to_numpy()
+    in_cal = cal["purchasing_document"].isin(to_cal).to_numpy()
+    return (
+        train.loc[~in_cal_train].reset_index(drop=True),
+        cal.loc[in_cal].reset_index(drop=True),
+    )
+
+
 def week_blocks(weeks: list[pd.Timestamp], n_blocks: int) -> list[list[pd.Timestamp]]:
     """Consecutive weeks in `n_blocks` blocks of near-equal size, for cross-fitting by week:
     a calibration score then always comes from a model that never saw that week."""

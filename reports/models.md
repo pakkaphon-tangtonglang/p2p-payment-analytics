@@ -83,18 +83,18 @@ AFT family by AIC on each fold's train:
 
 ## Main test (reported once, after selection)
 
-Train = 3-way items created before T, as of T. Test = POs created from T, followed to the log's end. Uno's C at tau = 90, or for L1/L2 the longest of 30/60/90 days the test follows (column `tau`); AUC and Brier at 30, 60, 90 days (90 = sensitivity, B4); NaN = the horizon is past the test follow-up. `within_7_paid` = paid items (t <= 90) whose clipped median is within 7 days.
+Train = 3-way items created before T, as of T. Test = POs created from T, followed to the log's end. Uno's C at tau = the longest of 30/60/90 days (at most 90) that every test category is followed and where the test's censoring survival is still >= 0.2 (E7: no IPCW weight above 5; at day 90 only a few hundred L1/L2 items are still followed); column `tau`. AUC and Brier at 30, 60, 90 days under the same rule; NaN = not scorable. `within_7_paid` = paid items (t <= 90) whose clipped median is within 7 days.
 
 | landmark | model | selected | n_train | n_test | n_test_paid | tau | uno_c | mae_po | within_7_paid | auc_30 | auc_60 | auc_90 | brier_30 | brier_60 | brier_90 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| L0 | km | False | 189291 | 46698 | 13286 | 90.000 | 0.511 | 21.367 | 0.123 | 0.518 | 0.511 | 0.519 | 0.040 | 0.186 | 0.248 |
-| L0 | cox | True | 189291 | 46698 | 13286 | 90.000 | 0.797 | 14.400 | 0.232 | 0.842 | 0.847 | 0.886 | 0.038 | 0.142 | 0.145 |
-| L0 | aft | False | 189291 | 46698 | 13286 | 90.000 | 0.800 | 12.620 | 0.293 | 0.861 | 0.855 | 0.880 | 0.034 | 0.131 | 0.143 |
-| L0 | xgbse | False | 189291 | 46698 | 13286 | 90.000 | 0.758 | 12.713 | 0.295 | 0.862 | 0.854 | 0.869 | 0.036 | 0.138 | 0.132 |
-| L1 | km | False | 171611 | 40754 | 13217 | 90.000 | 0.521 | 22.712 | 0.171 | 0.521 | 0.524 | 0.637 | 0.074 | 0.239 | 0.205 |
-| L1 | cox | False | 171611 | 40754 | 13217 | 90.000 | 0.780 | 16.107 | 0.280 | 0.828 | 0.827 | 0.867 | 0.068 | 0.182 | 0.118 |
-| L1 | aft | True | 171611 | 40754 | 13217 | 90.000 | 0.777 | 15.388 | 0.350 | 0.838 | 0.829 | 0.835 | 0.061 | 0.180 | 0.131 |
-| L1 | xgbse | False | 171611 | 40754 | 13217 | 90.000 | 0.701 | 14.951 | 0.333 | 0.829 | 0.840 | 0.873 | 0.058 | 0.181 | 0.095 |
+| L0 | km | False | 189291 | 46698 | 13286 | 60.000 | 0.510 | 21.367 | 0.123 | 0.518 | 0.511 | nan | 0.040 | 0.186 | nan |
+| L0 | cox | True | 189291 | 46698 | 13286 | 60.000 | 0.808 | 14.400 | 0.232 | 0.842 | 0.847 | nan | 0.038 | 0.142 | nan |
+| L0 | aft | False | 189291 | 46698 | 13286 | 60.000 | 0.819 | 12.620 | 0.293 | 0.861 | 0.855 | nan | 0.034 | 0.131 | nan |
+| L0 | xgbse | False | 189291 | 46698 | 13286 | 60.000 | 0.817 | 12.713 | 0.295 | 0.862 | 0.854 | nan | 0.036 | 0.138 | nan |
+| L1 | km | False | 171611 | 40754 | 13217 | 60.000 | 0.517 | 22.712 | 0.171 | 0.521 | 0.524 | nan | 0.074 | 0.239 | nan |
+| L1 | cox | False | 171611 | 40754 | 13217 | 60.000 | 0.776 | 16.107 | 0.280 | 0.828 | 0.827 | nan | 0.068 | 0.182 | nan |
+| L1 | aft | True | 171611 | 40754 | 13217 | 60.000 | 0.780 | 15.388 | 0.350 | 0.838 | 0.829 | nan | 0.061 | 0.180 | nan |
+| L1 | xgbse | False | 171611 | 40754 | 13217 | 60.000 | 0.785 | 14.951 | 0.333 | 0.829 | 0.840 | nan | 0.058 | 0.181 | nan |
 | L2 | km | False | 158355 | 34987 | 13234 | 60.000 | 0.508 | 25.098 | 0.113 | 0.512 | 0.510 | nan | 0.206 | 0.250 | nan |
 | L2 | cox | True | 158355 | 34987 | 13234 | 60.000 | 0.794 | 14.976 | 0.389 | 0.831 | 0.914 | nan | 0.153 | 0.128 | nan |
 | L2 | aft | False | 158355 | 34987 | 13234 | 60.000 | 0.798 | 15.042 | 0.402 | 0.835 | 0.916 | nan | 0.149 | 0.134 | nan |
@@ -106,15 +106,15 @@ PO-bootstrap CIs treat POs as independent; items of one vendor are not, and whol
 
 | landmark | candidate | c_gain | c_gain_lo | c_gain_hi | mae_gain | mae_gain_lo | mae_gain_hi |
 |---|---|---|---|---|---|---|---|
-| L0 | cox | 0.286 | 0.271 | 0.301 | 0.326 | 0.309 | 0.343 |
-| L0 | aft | 0.289 | 0.274 | 0.303 | 0.409 | 0.384 | 0.433 |
-| L0 | xgbse | 0.247 | 0.232 | 0.263 | 0.405 | 0.377 | 0.426 |
-| L1 | cox | 0.259 | 0.241 | 0.275 | 0.291 | 0.268 | 0.315 |
-| L1 | aft | 0.256 | 0.238 | 0.273 | 0.322 | 0.293 | 0.353 |
-| L1 | xgbse | 0.180 | 0.156 | 0.201 | 0.342 | 0.313 | 0.371 |
-| L2 | cox | 0.287 | 0.273 | 0.301 | 0.403 | 0.376 | 0.430 |
-| L2 | aft | 0.290 | 0.277 | 0.304 | 0.401 | 0.376 | 0.422 |
-| L2 | xgbse | 0.267 | 0.253 | 0.283 | 0.344 | 0.312 | 0.374 |
+| L0 | cox | 0.298 | 0.282 | 0.313 | 0.326 | 0.310 | 0.344 |
+| L0 | aft | 0.309 | 0.294 | 0.325 | 0.409 | 0.386 | 0.435 |
+| L0 | xgbse | 0.307 | 0.293 | 0.324 | 0.405 | 0.380 | 0.432 |
+| L1 | cox | 0.258 | 0.241 | 0.273 | 0.291 | 0.269 | 0.315 |
+| L1 | aft | 0.262 | 0.244 | 0.276 | 0.322 | 0.292 | 0.354 |
+| L1 | xgbse | 0.268 | 0.253 | 0.283 | 0.342 | 0.314 | 0.368 |
+| L2 | cox | 0.287 | 0.273 | 0.302 | 0.403 | 0.373 | 0.426 |
+| L2 | aft | 0.290 | 0.277 | 0.305 | 0.401 | 0.374 | 0.423 |
+| L2 | xgbse | 0.267 | 0.252 | 0.283 | 0.344 | 0.310 | 0.377 |
 
 ## Largest Cox terms on the test fit (top 12 by |coef|)
 

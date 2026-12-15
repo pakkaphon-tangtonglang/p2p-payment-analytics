@@ -32,6 +32,7 @@ from p2p.ml.dynamic_intervals import (
     conformal_interval,
     cqr_margin,
     days_to_payment,
+    disjoint_by_po,
     group_margins,
     interval_summary,
     item_state,
@@ -61,6 +62,9 @@ REPORT_MD = REPORTS / "dynamic_intervals.md"
 TABLE = REPORTS / "dynamic_intervals.parquet"
 CALIBRATION_FIRST = pd.Timestamp("2018-07-04T00:00:00Z")
 CALIBRATION_LAST = pd.Timestamp("2018-07-11T00:00:00Z")  # + 90 days = 2018-10-09 < T
+# E9: train and calibration from disjoint random halves of the POs
+DISJOINT_CAL_SHARE = 0.5
+DISJOINT_SEED = 2018
 TEST_SNAPSHOT = pd.Timestamp("2018-10-17T00:00:00Z")  # + 90 days = 2019-01-15 < log end
 VENDOR_FEATURES = ["vendor_terms", "vendor_terms_seen"]
 MAX_ITER = 300  # fixed, not tuned (as payment_runs_run)
@@ -125,10 +129,13 @@ def baseline_bounds(
 
 
 def evaluate(
-    train: pd.DataFrame, cal: pd.DataFrame, test: pd.DataFrame
+    train: pd.DataFrame, cal: pd.DataFrame, test: pd.DataFrame, *, split_pos: bool = True
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """Every method fit on train, conformalized on cal, scored on test: overall and by state
-    rows. Adds each method's interval to `test` as low_<method> / high_<method>."""
+    """Every method fit on train, conformalized on cal (two random disjoint groups of POs,
+    dynamic_intervals.disjoint_by_po), scored on test: overall and by state rows. Adds each
+    method's interval to `test` as low_<method> / high_<method>."""
+    if split_pos:  # off when the caller already split by PO
+        train, cal = disjoint_by_po(train, cal, DISJOINT_CAL_SHARE, DISJOINT_SEED)
     categories = {c: sorted(train[c].astype(str).unique().tolist()) for c in CATEGORICAL}
     methods = {
         "state baseline (no model)": baseline_bounds(train, [cal, test]),
@@ -156,6 +163,8 @@ def evaluate(
             {
                 "method": name,
                 "cqr_margin_days": margin,
+                "train_rows": len(train),
+                "calibration_rows": len(cal),
                 "coverage_calibration": interval_summary(y_cal, c_low, c_high)["coverage"],
                 **interval_summary(y_test, low, high),
             }

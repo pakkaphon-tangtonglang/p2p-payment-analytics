@@ -1,8 +1,11 @@
-"""80% payment-day intervals: calibrate on fold 3, check on the main test (intervals.py).
+"""80% payment-day intervals: calibrate before T, check on the main test (intervals.py).
 
-Model per landmark = the C6 selection, fit once on 3-way items created before the fold-3
-cutoff. Calibration = fold-3 validation items (created from the cutoff to T, followed to T);
-test = POs created from T, followed to the log's end. Neither set is used to fit.
+Model per landmark = the C6 selection, fit once on 3-way items created before the fold-2
+cutoff. Calibration = items created from that cutoff to T, followed to T, of which only those
+followed at least 90 days from their landmark count (their outcome within 90 days is known;
+fold 3 alone is followed at most 76 days, so none of it qualifies). Test = POs created from
+T, followed to the log's end; coverage on its items followed at least 90 days. Neither set is
+used to fit.
 Needs reports/models_selection.parquet. Run from the project root:
     python -m p2p.ml.intervals_run
 Writes reports/intervals.md and reports/intervals.parquet.
@@ -23,6 +26,7 @@ from p2p.ml.signal_check import (
     FOLD_CUTOFFS,
     THREE_WAY,
     events_before_split,
+    landmark_rows,
     outcomes_as_of,
     outcomes_full_log,
     slow_labels,
@@ -37,11 +41,23 @@ REPORTS = Path("reports")
 REPORT_MD = REPORTS / "intervals.md"
 TABLE = REPORTS / "intervals.parquet"
 SELECTION = REPORTS / "models_selection.parquet"
-CALIBRATION_FOLD = 3
+CALIBRATION_FOLD = 2  # fit before its cutoff; calibrate on everything from it to T
 N_EXAMPLES = 8
 SEED = 11
 
 log = logging.getLogger(__name__)
+
+
+def with_follow_up(data: pd.DataFrame, outcomes: pd.DataFrame, landmark: str) -> pd.DataFrame:
+    """`follow_up` = days from the landmark to the set's cutoff, known for paid items too."""
+    rows = landmark_rows(outcomes, landmark)
+    start = 0.0 if landmark == "L0" else rows["l1_days" if landmark == "L1" else "l2_days"]
+    days = pd.Series((rows["log_end_days"] - start).to_numpy(dtype=float), index=rows["case_id"])
+    follow_up = data["case_id"].map(days)
+    if follow_up.isna().any():
+        msg = f"{landmark}: rows without a follow-up"
+        raise ValueError(msg)
+    return data.assign(follow_up=follow_up.to_numpy(dtype=float))
 
 
 def main() -> None:
@@ -77,11 +93,16 @@ def main() -> None:
         both = replace(cal, evaluate=pd.concat([cal.evaluate, test.evaluate], ignore_index=True))
         cdf = 1.0 - survival_on_grid(model, both)
         cdf_cal, cdf_test = cdf[: len(cal.evaluate)], cdf[len(cal.evaluate) :]
-        landmark_rows, levels = interval_rows(
-            landmark, model, cdf_cal, cal.evaluate, cdf_test, test.evaluate
+        result, levels = interval_rows(
+            landmark,
+            model,
+            cdf_cal,
+            with_follow_up(cal.evaluate, cal_out, landmark),
+            cdf_test,
+            with_follow_up(test.evaluate, test_out, landmark),
         )
-        rows.extend(landmark_rows)
-        log.info("%s: %s", landmark, landmark_rows)
+        rows.extend(result)
+        log.info("%s: %s", landmark, result)
         paid = np.flatnonzero(test.evaluate["event"].to_numpy(dtype=bool))
         pick = np.sort(rng.choice(paid, size=min(N_EXAMPLES, len(paid)), replace=False))
         upper = day_bounds(cdf_test[pick], levels.hi) if np.isfinite(levels.hi) else np.inf
@@ -109,15 +130,21 @@ def write_report(table: pd.DataFrame, examples: pd.DataFrame, models: dict[str, 
         f"# {COVERAGE:.0%} payment-day intervals",
         "",
         f"Models: the C6 selection ({chosen}), fit on 3-way items created before"
-        f" {FOLD_CUTOFFS[CALIBRATION_FOLD].date()}. Calibration: fold-3 validation items"
-        " (followed to T). Test: POs created from T, followed to the log's end. Neither is used"
-        " to fit.",
+        f" {FOLD_CUTOFFS[CALIBRATION_FOLD].date()}. Calibration: items created from then to"
+        " T, followed to T; only those followed at least 90 days from their landmark count"
+        " (`n_calibration`), so whether each was paid within 90 days, and when, is known."
+        " Test: POs created from T, followed to the log's end; coverage counts its items"
+        " followed at least 90 days (`n_test_followed`). Neither set is used to fit.",
         "",
-        "`model's own` = between the model's 10% and 90% points. `conformal` = levels lo/hi"
-        " chosen on the calibration set so that 80% of its PIT values F_i(t_i) fall between"
-        " them (Kaplan-Meier over censoring). Coverage is estimated the same way on each set."
-        " `hi = inf` / `share_open_above`: the interval reads 'from day X, or later / not"
-        " within 90 days'. Days stop at 90 (B10).",
+        "`model's own` = between the model's 10% and 90% points. `conformal` = split-conformal"
+        " levels lo/hi on the PIT values F_i(t_i) of the calibration items (Candes, Lei & Ren"
+        " 2023, with the 90-day horizon as c0): at most 10% below lo and at most 10% above hi."
+        " An item not paid within 90 days is covered when its interval is open above."
+        " Coverage can come out above 80%: 'not paid within 90 days' is one outcome that many"
+        " items share, and the levels cannot split it. This assumes the kind of item does not"
+        " change with the calendar inside the calibration window (selection by follow-up is"
+        " selection by date). `hi = inf` / `share_open_above`: the interval reads 'from day X,"
+        " or later / not within 90 days'. Days stop at 90 (B10).",
         "",
         markdown_table(table),
         "",
