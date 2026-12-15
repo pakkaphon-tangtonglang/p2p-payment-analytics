@@ -56,3 +56,20 @@ def test_usually_slow_needs_enough_labels_and_a_slow_majority() -> None:
     # c is always slow but has only 2 labelled items (< 3)
     assert out["usually_slow"].tolist() == [True, False, False]
     assert out.loc["a", "main_spend_area"] == "P"
+
+
+def test_main_spend_area_tie_is_broken_by_name_every_run() -> None:
+    # MODE() picked either area on a tie, so three vendors changed area between exports.
+    fact = pd.DataFrame(
+        {
+            "vendor": ["t"] * 4 + ["n"] * 2,
+            "is_slow": [None] * 6,
+            "spend_area": ["Sales", "Packaging", "Sales", "Packaging", None, None],
+        }
+    )
+    for order in (fact, fact.iloc[::-1].reset_index(drop=True)):
+        with duckdb.connect() as con:
+            con.register("fact", order)
+            out = con.sql(VENDOR, params=[3, 0.5]).df().set_index("vendor")
+        assert out.loc["t", "main_spend_area"] == "Packaging"
+        assert pd.isna(out.loc["n", "main_spend_area"])

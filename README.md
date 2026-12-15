@@ -267,11 +267,13 @@ the reports. Some dashboard numbers cover a different period from the memo's. Th
 share is 49% on the dashboard (every item with a slow label, created up to about late September
 2018) and 51% in the memo (items created late July to early October 2018). The
 invoice-to-payment wait is 69 against 26 days on the dashboard (whole log) and 76 against 28 in
-the memo. The "AUC baseline" card is the median of the 13 weekly AUCs (0.798), not the pooled
-0.81 in the memo; the baseline is the item-state lookup table of
-[reports/payment_runs.md](reports/payment_runs.md). The dashboard calls a vendor "usually slow"
-over the whole log, while the models use only what was known before each item was created (E5
-in the decision log).
+the memo. The Payment runs cards are medians over the 13 test weeks: model AUC 0.94 (pooled 0.93
+in the memo), baseline AUC 0.80 (0.798; pooled 0.81), 58% of picked items paid and 48% of paid
+items picked. The baseline is the item-state lookup table of
+[reports/payment_runs.md](reports/payment_runs.md). Re-run `python -m p2p.analysis.powerbi` and
+refresh the dashboard after the payment-run report changes, or its weekly table goes stale. The
+dashboard calls a vendor "usually slow" over the whole log, while the models use only what was
+known before each item was created (E5 in the decision log).
 
 ### API
 

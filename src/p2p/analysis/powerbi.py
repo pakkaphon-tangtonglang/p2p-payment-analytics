@@ -61,15 +61,24 @@ LEFT JOIN case_compliance AS compliance ON cases.case_id = compliance.case_id
 """
 
 VENDOR = """
+WITH main_area AS (
+    -- most frequent spend area; a tie goes to the first name, so every export gives the same
+    SELECT vendor, spend_area AS main_spend_area
+    FROM fact
+    WHERE spend_area IS NOT NULL
+    GROUP BY vendor, spend_area
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY vendor ORDER BY COUNT(*) DESC, spend_area) = 1
+)
 SELECT
-    vendor,
+    fact.vendor,
     COUNT(*) AS n_items,
     COUNT(is_slow) AS n_labelled,
     AVG(CAST(is_slow AS DOUBLE)) AS slow_share,
     COUNT(is_slow) >= ? AND AVG(CAST(is_slow AS DOUBLE)) >= ? AS usually_slow,
-    MODE(spend_area) AS main_spend_area
+    ANY_VALUE(main_area.main_spend_area) AS main_spend_area
 FROM fact
-GROUP BY vendor
+LEFT JOIN main_area ON fact.vendor = main_area.vendor
+GROUP BY fact.vendor
 """
 
 CATEGORY = """
