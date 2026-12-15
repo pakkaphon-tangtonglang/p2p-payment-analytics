@@ -109,6 +109,10 @@ def main() -> None:
         ref = make_reference(train, test, tau)
         features = data.encoder.names
         model = selected[landmark]
+        if model not in ("cox", "aft"):
+            # km / xgbse would otherwise be scored as AFT under the label "selected (km)"
+            msg = f"{landmark}: no scorer here for the selected model {model!r}"
+            raise ValueError(msg)
         chosen = (
             cox_predict(train, test, features)[0]
             if model == "cox"
@@ -173,7 +177,9 @@ def main() -> None:
         "MAE-PO as in `models.md`). `vendor history` = the vendor's own Kaplan-Meier curve on "
         f"the train set (vendors with at least {MIN_VENDOR_ITEMS} train items at the landmark; "
         "others get their category's curve). Read after selection: nothing here changes a "
-        "choice.",
+        "choice. Not quite even: the model reads vendor_slow_rate as of each test item, the "
+        "vendor curves are frozen at T (as served, the model's C drops by at most 0.002: "
+        "`serving_test_gap.md`).",
         "",
         "`mae_paid_days` / `within_7_paid` = items paid within 90 days, |predicted median "
         "(clipped at 90) - actual|. `share_median_past_90` = all test items whose predicted "

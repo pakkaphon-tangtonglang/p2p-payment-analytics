@@ -4,7 +4,7 @@ Cost model (decision log D4-D7, Fahrenkrog-Petersen et al. 2022): an interventio
 
 "Slow" = unpaid and not deleted on the category's P75 day (B4); P75 relearned on each fold's train. Items deleted before P75 have no label and are left out. Rules = worklist rule a or b (D1) first fired in a daily snapshot before the P75 day (rule d fires after P90, too late to prevent anything).
 
-Models: the C6 selection (L0: cox, L1: aft, L2: cox) and Kaplan-Meier for reference. Threshold tuned on fold 2 (items whose P75 day falls before T), result on fold 3 (report only, B4). The cost formula gives q* = 0.67 if the probabilities are calibrated.
+Models: the C6 selection (L0: cox, L1: aft, L2: cox) and Kaplan-Meier for reference. Threshold tuned on fold 2 (items whose P75 day falls before T), result on fold 3 (report only, B4; the C6 model selection also looked at fold 3, so these results may be slightly optimistic). The cost formula gives q* = 0.67 if the probabilities are calibrated.
 
 ## Tuned thresholds (fold 2)
 

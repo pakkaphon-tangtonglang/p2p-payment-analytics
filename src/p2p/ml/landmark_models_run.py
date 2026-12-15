@@ -160,6 +160,10 @@ def write_report(
         "",
         "Gains over KM on the test (95% PO-bootstrap CI):",
         "",
+        "PO-bootstrap CIs treat POs as independent; items of one vendor are not, and"
+        " whole-vendor CIs are 2-4 times wider (reports/vendor_baseline.md). Read narrow gains"
+        " with that in mind.",
+        "",
         markdown_table(test_vs),
         "",
         f"## Largest Cox terms on the test fit (top {TOP_TERMS} by |coef|)",

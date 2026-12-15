@@ -1,6 +1,6 @@
 # What the models add over the vendor's history
 
-Main test setup (train before T as of T, test = POs created from T; Uno's C at tau, MAE-PO as in `models.md`). `vendor history` = the vendor's own Kaplan-Meier curve on the train set (vendors with at least 30 train items at the landmark; others get their category's curve). Read after selection: nothing here changes a choice.
+Main test setup (train before T as of T, test = POs created from T; Uno's C at tau, MAE-PO as in `models.md`). `vendor history` = the vendor's own Kaplan-Meier curve on the train set (vendors with at least 30 train items at the landmark; others get their category's curve). Read after selection: nothing here changes a choice. Not quite even: the model reads vendor_slow_rate as of each test item, the vendor curves are frozen at T (as served, the model's C drops by at most 0.002: `serving_test_gap.md`).
 
 `mae_paid_days` / `within_7_paid` = items paid within 90 days, |predicted median (clipped at 90) - actual|. `share_median_past_90` = all test items whose predicted median is past day 90 (their MAE-PO error is near zero whenever they are not paid within 90 days, which flatters MAE-PO).
 

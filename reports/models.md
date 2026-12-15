@@ -102,6 +102,8 @@ Train = 3-way items created before T, as of T. Test = POs created from T, follow
 
 Gains over KM on the test (95% PO-bootstrap CI):
 
+PO-bootstrap CIs treat POs as independent; items of one vendor are not, and whole-vendor CIs are 2-4 times wider (reports/vendor_baseline.md). Read narrow gains with that in mind.
+
 | landmark | candidate | c_gain | c_gain_lo | c_gain_hi | mae_gain | mae_gain_lo | mae_gain_hi |
 |---|---|---|---|---|---|---|---|
 | L0 | cox | 0.286 | 0.271 | 0.301 | 0.326 | 0.309 | 0.343 |

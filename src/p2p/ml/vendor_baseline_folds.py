@@ -119,6 +119,10 @@ def main() -> None:
             ref = make_reference(train, valid, FOLD_TAU)
             model = selected[landmark]
             features = data.encoder.names
+            if model not in ("cox", "aft"):
+                # km / xgbse would otherwise be scored as AFT under the label "selected (km)"
+                msg = f"{landmark}: no scorer here for the selected model {model!r}"
+                raise ValueError(msg)
             chosen = (
                 cox_predict(train, valid, features)[0]
                 if model == "cox"

@@ -183,7 +183,8 @@ def write_report(
         "",
         f"Models: the C6 selection ({', '.join(selected)}) and Kaplan-Meier for reference."
         f" Threshold tuned on fold {TUNE_FOLD} (items whose P75 day falls before T), result on"
-        f" fold {REPORT_FOLD} (report only, B4). The cost formula gives q* ="
+        f" fold {REPORT_FOLD} (report only, B4; the C6 model selection also looked at fold"
+        f" {REPORT_FOLD}, so these results may be slightly optimistic). The cost formula gives q* ="
         f" {analytic_threshold(base):.2f} if the probabilities are calibrated.",
         "",
         "## Tuned thresholds (fold 2)",
