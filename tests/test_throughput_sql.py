@@ -4,6 +4,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 import pytest
+from lifelines import AalenJohansenFitter
 
 from p2p.analysis.throughput import build_throughput, read_throughput_tables
 from p2p.ml.survival_adapters import km_quantiles
@@ -19,6 +20,7 @@ def _cases(rows: list[dict[str, object]]) -> pd.DataFrame:
         "event_observed": None,
         "consignment_duration_days": None,
         "consignment_event_observed": None,
+        "deleted_for_real": False,
     }
     return pd.DataFrame([{**base, **row} for row in rows])
 
@@ -45,7 +47,8 @@ def _build(cases: pd.DataFrame, events: pd.DataFrame | None = None) -> dict[str,
                 duration_days::DOUBLE AS duration_days,
                 event_observed::INTEGER AS event_observed,
                 consignment_duration_days::DOUBLE AS consignment_duration_days,
-                consignment_event_observed::INTEGER AS consignment_event_observed
+                consignment_event_observed::INTEGER AS consignment_event_observed,
+                deleted_for_real::BOOLEAN AS deleted_for_real
             FROM cases_input
             """
         )
@@ -102,6 +105,58 @@ def test_median_counts_censored_items_and_exact_half() -> None:
         ]
     )
     assert _build(half)["throughput_summary"].iloc[0]["km_median_days"] == 6
+
+
+def test_deletes_compete_with_payment_aalen_johansen() -> None:
+    # B3: 5 items: paid at 10 and 20, deleted for real at 15 and 16, open (censored) at 30.
+    # KM with deletes censored: S(10) = 4/5, S(20) = 4/5 * 1/2 = 0.4 -> "median 20".
+    # Aalen-Johansen: CIF(10) = 1/5; S_all(20-) = 4/5 * 3/4 * 2/3 = 0.4 -> CIF(20) = 0.2 + 0.4/2
+    # = 0.4: half of the items are never paid, so the median is not reached.
+    rows = [(10, 1, False), (15, 0, True), (16, 0, True), (20, 1, False), (30, 0, False)]
+    cases = _cases(
+        [
+            {
+                "case_id": f"c{k}",
+                "item_category": PAY,
+                "duration_days": t,
+                "event_observed": e,
+                "deleted_for_real": d,
+            }
+            for k, (t, e, d) in enumerate(rows)
+        ]
+    )
+    row = _build(cases)["throughput_summary"].iloc[0]
+    assert row["km_median_days"] == 20
+    assert pd.isna(row["median_days"])
+    assert row["highest_incidence"] == pytest.approx(0.4)
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_sql_aalen_johansen_matches_lifelines(seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    n = 400
+    t = rng.exponential(60, n) + 0.01  # distinct times: lifelines jitters ties at random
+    outcome = rng.choice([0, 1, 2], n, p=[0.2, 0.6, 0.2])  # 0 open, 1 paid, 2 deleted
+    cases = _cases(
+        [
+            {
+                "case_id": f"c{k}",
+                "item_category": PAY,
+                "duration_days": t[k],
+                "event_observed": int(outcome[k] == 1),
+                "deleted_for_real": bool(outcome[k] == 2),
+            }
+            for k in range(n)
+        ]
+    )
+    curve = _build(cases)["throughput_km"].set_index("t_days")["cumulative_incidence"]
+    fitter = AalenJohansenFitter(calculate_variance=False)
+    fitter.fit(t, outcome, event_of_interest=1)
+    expected = fitter.cumulative_density_.iloc[:, 0]
+    days = curve.index.to_numpy(dtype=float)
+    np.testing.assert_allclose(
+        curve.to_numpy(dtype=float), expected.reindex(days).to_numpy(dtype=float), atol=1e-12
+    )
 
 
 def test_consignment_uses_first_goods_receipt() -> None:

@@ -127,10 +127,13 @@ def throughput_section(tables: dict[str, pd.DataFrame]) -> list[str]:
         "## 3. Throughput (decision log B7)",
         "",
         "Main number: days from Create to the first payment (B1); consignment: Create to the"
-        " first goods receipt (B2). Open items are censored at the log end and deleted items at"
-        " the delete (B3), so median and P90 are Kaplan-Meier estimates ('not reached' = the"
-        " curve stops above that level). `done_only_*` uses finished items only, as most earlier"
-        " work did: it is shorter because the slow items are still open.",
+        " first goods receipt (B2). Open items are censored at the log end; a real delete (B3)"
+        " is a competing event (the item can never be paid), so `median_days` and `p90_days`"
+        " come from the Aalen-Johansen cumulative incidence: the first day the paid share"
+        " reaches 50% / 90% (empty = never reached; `highest_incidence` = the share reached at"
+        " the end). `km_*` treats deletes as censored (1 - Kaplan-Meier), which overstates the"
+        " paid share and so gives shorter days. `done_only_*` uses finished items only, as most"
+        " earlier work did: it is shorter because the slow items are still open.",
         "",
         markdown_table(tables["throughput_summary"]),
         "",

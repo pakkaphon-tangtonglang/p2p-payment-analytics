@@ -1,4 +1,4 @@
-"""Run sql/08_throughput.sql: Kaplan-Meier cycle time, waits between steps, payment weekdays."""
+"""Run sql/08_throughput.sql: Aalen-Johansen cycle time, waits between steps, payment weekdays."""
 
 import duckdb
 import pandas as pd

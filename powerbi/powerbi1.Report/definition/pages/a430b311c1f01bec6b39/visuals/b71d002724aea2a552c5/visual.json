@@ -28,7 +28,7 @@
               },
               "queryRef": "payment_runs_weekly.AUC baseline (median week)",
               "nativeQueryRef": "AUC baseline (median week)",
-              "displayName": "Invoice age only, AUC"
+              "displayName": "Item-state lookup, AUC"
             }
           ]
         }

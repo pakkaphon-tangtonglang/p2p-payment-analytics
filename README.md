@@ -11,11 +11,11 @@ One-page memo for a non-technical reader: [docs/memo.md](docs/memo.md).
 เงินจ่ายช้าเพราะอะไร และควรตามใบไหนก่อน
 
 **สิ่งที่พบ**
-- **ใช้เวลาตั้งแต่สั่งซื้อจนจ่ายเงินครั้งแรกประมาณ 12 สัปดาห์:** ค่ามัธยฐาน 84 วัน ส่วนการจับคู่เอกสาร
+- **ใช้เวลาตั้งแต่สั่งซื้อจนจ่ายเงินครั้งแรกประมาณ 12 สัปดาห์:** ค่ามัธยฐาน 85 วันในหมวดหลัก (3-way, ใบแจ้งหนี้มาก่อนรับของ) โดยนับรายการที่ถูกลบว่าไม่มีวันได้จ่าย ส่วนการจับคู่เอกสาร
   (3-way match) ของหมวดหลักถูกต้อง 99.5% ของรายการที่จบแล้ว (97.1% ถ้าใช้วิธีตรวจแบบเข้มของงานเดิม)
   ปัญหาจึงอยู่ที่เวลา ไม่ใช่การควบคุม
 - **ครึ่งหนึ่งของรายการช้ามาจาก vendor 5 เจ้า:** 51% ของรายการช้าที่สร้างช่วงปลาย ก.ค.–ต้น ต.ค. 2018
-  (ทั้งปี 2018 ได้ 49%) 4 ใน 5 อยู่ในหมวด Packaging มี 2 เจ้าที่ช้ากว่า 9 ใน 10 ใบ อีก 3 เจ้าช้าราว 2 ใน 3
+  (ใน dashboard ซึ่งนับทุกรายการที่มี label ช้า คือสร้างถึงราวปลาย ก.ย. 2018 ได้ 49%) 4 ใน 5 อยู่ในหมวด Packaging มี 2 เจ้าที่ช้ากว่า 9 ใน 10 ใบ อีก 3 เจ้าช้าราว 2 ใน 3
   ช่วงเดียวกัน Packaging ใช้เวลา "ได้ใบแจ้งหนี้ → จ่ายเงิน" 76 วัน (Sales 28 วัน; ทั้ง log 69 กับ 26 วัน)
   ลักษณะนี้ดูเป็นเงื่อนไขสัญญามากกว่ากระบวนการพัง
 - **บริษัทจ่ายเงินเป็นรอบรายสัปดาห์ (ส่วนใหญ่วันพฤหัส บางเดือนย้ายไปวันศุกร์):** โมเดลที่ทายทุกวันพุธว่า
@@ -115,11 +115,12 @@ is the Power Query parameter `DataFolder` (Home > Transform data > Edit paramete
 your copy before refreshing. The pages read the tables that `p2p.analysis.powerbi` exports, built from the
 same SQL as [reports/da.md](reports/da.md) and [reports/payment_runs.md](reports/payment_runs.md);
 `tests/test_powerbi.py` checks the vendor table's SQL on a small example, not every card against
-the reports. Periods differ in places: the top-5 vendor share is 49% on the dashboard (whole 2018
-log) and 51% in the memo (items created late July to early October 2018); the
+the reports. Periods differ in places: the top-5 vendor share is 49% on the dashboard (every item with
+a slow label, i.e. created up to about late September 2018) and 51% in the memo (items created late July to early October 2018); the
 invoice-to-payment wait is 69 against 26 days on the dashboard (whole log) and 76 against 28 in
-the memo (same period). The "AUC baseline" card is the mean of the 13 weekly AUCs (0.778), not
-the pooled 0.81 in the memo. Vendor "usually slow" there is described over the whole log; the
+the memo (same period). The "AUC baseline" card is the median of the 13 weekly AUCs (0.798), not
+the pooled 0.81 in the memo; the baseline is the item-state lookup table of
+[reports/payment_runs.md](reports/payment_runs.md). Vendor "usually slow" there is described over the whole log; the
 models use only what was known before each item was created (E5 in the decision log).
 
 ### API
@@ -171,8 +172,8 @@ four at L0), and the conformal step lowered test coverage at L0 and L1 (0.755 an
 0.834 and 0.837 for the model's own 10-90% points). A likely cause: the calibration items (fold 3,
 created from 2018-07-27 and followed only to T = 2018-10-11) can be followed at most 76 days, so
 no unpaid one is seen to day 90 and the upper level rests on the Kaplan-Meier tail. The alarm thresholds were likewise tuned on fold 2 and reused for the fit before T;
-in fold 2, 87% of the train items had no vendor history yet (labels appear about 110 days after
-the order), which may be why the L0 threshold came out at 1.0. The API reads each vendor's history from one table
+in fold 2, most train items had no vendor history yet (a label appears on the category's P75
+day, 112 to 129 days after the order), which may be why the L0 threshold came out at 1.0. The API reads each vendor's history from one table
 frozen at T, while the main test read it as of each item; scored the deployed way, the test C
 drops by at most 0.002 and MAE-PO rises by at most 0.1 day
 ([reports/serving_test_gap.md](reports/serving_test_gap.md)). The models are the ones selected before the test (kept for the
@@ -196,7 +197,8 @@ and requests built from train rows encode exactly as training did (`serving_pari
 
 - Earlier BPIC 2019 work reports a median of about 64 days (Weytjens & De Weerdt 2021), about
   77 days (ProcessLens dashboard) and 72–91 days for the first cycle (BPIC 2019 report by CKM).
-  This repo reports 84 days for the main category with open items counted by Kaplan-Meier;
+  This repo reports 85 days for the main category, with open items censored and deleted items
+  counted as never paid (Aalen-Johansen; 84 days with deletes censored);
   the finished-only median, as most earlier work measured it, is 77 days. Definitions differ
   (first payment vs case end, filters), so the numbers are a sanity check, not a ranking.
 - Cost model of the alarms: Fahrenkrog-Petersen et al., "Fire Now, Fire Later" (KAIS 2022).

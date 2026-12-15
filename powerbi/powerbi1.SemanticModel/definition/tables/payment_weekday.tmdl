@@ -12,8 +12,8 @@ table payment_weekday
 		formatString: 0%
 		lineageTag: e98fc5ba-4cd1-4d3d-8abb-74408e52a6f5
 
-	/// Payments cleared on any other weekday.
-	measure 'Other days share' = 1 - [Thursday share] - [Friday share]
+	/// Payments cleared on any other weekday (blank when there are no payments: BLANK counts as 0 in a subtraction).
+	measure 'Other days share' = IF(NOT ISBLANK([Thursday share]), 1 - [Thursday share] - [Friday share])
 		formatString: 0%
 		lineageTag: 6e9d5d13-80ec-4954-b5a5-0b9212f8d905
 

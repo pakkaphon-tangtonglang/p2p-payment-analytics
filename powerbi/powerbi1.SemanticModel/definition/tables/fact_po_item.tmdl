@@ -91,8 +91,8 @@ table fact_po_item
 		formatString: #,0
 		lineageTag: 553aa621-9645-4e2b-92de-45df1e5b8478
 
-	/// Share of slow items from the 5 vendors with the most slow items.
-	measure 'Top 5 vendors share of slow' = VAR vendors = ADDCOLUMNS(ALLSELECTED(dim_vendor), "@slow", [Slow items]) RETURN DIVIDE(SUMX(TOPN(5, vendors, [@slow], DESC), [@slow]), SUMX(vendors, [@slow]))
+	/// Share of slow items from the 5 vendors with the most slow items (ties broken by vendor id, so always 5).
+	measure 'Top 5 vendors share of slow' = VAR vendors = ADDCOLUMNS(ALLSELECTED(dim_vendor), "@slow", [Slow items]) RETURN DIVIDE(SUMX(TOPN(5, vendors, [@slow], DESC, dim_vendor[vendor], ASC), [@slow]), SUMX(vendors, [@slow]))
 		formatString: 0%
 		displayFolder: Pareto
 		lineageTag: c70a6da0-91cc-443c-8709-8d54130ffce2

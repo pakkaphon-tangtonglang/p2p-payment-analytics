@@ -7,7 +7,7 @@ table payment_runs_weekly
 		formatString: 0.00
 		lineageTag: 22cbdc75-d1eb-413c-a7cc-444f30855cbb
 
-	/// Median over test weeks of the baseline's AUC (days since invoice only).
+	/// Median over test weeks of the baseline's AUC (lookup of the paid share per item state: category, has GR, has IR, weeks since IR).
 	measure 'AUC baseline (median week)' = MEDIAN(payment_runs_weekly[auc_baseline])
 		formatString: 0.00
 		lineageTag: 84be7f45-3211-4c37-b610-cb55763b4b5d

@@ -102,14 +102,14 @@ flowchart LR
 
 ## 3. Throughput (decision log B7)
 
-Main number: days from Create to the first payment (B1); consignment: Create to the first goods receipt (B2). Open items are censored at the log end and deleted items at the delete (B3), so median and P90 are Kaplan-Meier estimates ('not reached' = the curve stops above that level). `done_only_*` uses finished items only, as most earlier work did: it is shorter because the slow items are still open.
+Main number: days from Create to the first payment (B1); consignment: Create to the first goods receipt (B2). Open items are censored at the log end; a real delete (B3) is a competing event (the item can never be paid), so `median_days` and `p90_days` come from the Aalen-Johansen cumulative incidence: the first day the paid share reaches 50% / 90% (empty = never reached; `highest_incidence` = the share reached at the end). `km_*` treats deletes as censored (1 - Kaplan-Meier), which overstates the paid share and so gives shorter days. `done_only_*` uses finished items only, as most earlier work did: it is shorter because the slow items are still open.
 
-| item_category | measure | n_cases | n_done | km_median_days | km_p90_days | km_lowest_survival | done_only_median_days | done_only_p90_days | share_not_done |
-|---|---|---|---|---|---|---|---|---|---|
-| 2-way match | Create -> first payment | 1,044 | 297 | not reached | not reached | 0.6 | 7.1 | 41.5 | 71.6% |
-| 3-way match, invoice after GR | Create -> first payment | 15,182 | 9,662 | 92.8 | not reached | 0.2 | 77.6 | 119.2 | 36.4% |
-| 3-way match, invoice before GR | Create -> first payment | 221,010 | 173,146 | 83.9 | 136.2 | 0.0 | 77.1 | 126.9 | 21.7% |
-| Consignment | Create -> first GR | 14,498 | 13,399 | 20.9 | 53.0 | 0.0 | 20.0 | 46.1 | 7.6% |
+| item_category | measure | n_cases | n_done | median_days | p90_days | highest_incidence | km_median_days | km_p90_days | km_lowest_survival | done_only_median_days | done_only_p90_days | share_not_done |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2-way match | Create -> first payment | 1,044 | 297 | not reached | not reached | 0.4 | not reached | not reached | 0.6 | 7.1 | 41.5 | 71.6% |
+| 3-way match, invoice after GR | Create -> first payment | 15,182 | 9,662 | 93.6 | not reached | 0.8 | 92.8 | not reached | 0.2 | 77.6 | 119.2 | 36.4% |
+| 3-way match, invoice before GR | Create -> first payment | 221,010 | 173,146 | 85.1 | 155.1 | 0.9 | 83.9 | 136.2 | 0.0 | 77.1 | 126.9 | 21.7% |
+| Consignment | Create -> first GR | 14,498 | 13,399 | 20.9 | 57.7 | 1.0 | 20.9 | 53.0 | 0.0 | 20.0 | 46.1 | 7.6% |
 
 Longest waits between consecutive steps, all categories (>= 100 cases per step pair), by median:
 
