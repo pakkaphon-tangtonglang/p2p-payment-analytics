@@ -1,12 +1,23 @@
 """serving.py: predictions from plain numbers, checked against hand-worked answers."""
 
 import math
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
-from p2p.ml.serving import AFTER_GR, BEFORE_GR, Bundle, LandmarkModel, PoState, predict
+from p2p.ml.serving import (
+    AFTER_GR,
+    BEFORE_GR,
+    RAW_SOURCES,
+    Bundle,
+    LandmarkModel,
+    PoState,
+    predict,
+    raw_features,
+)
 from tests.serving_fake import GR_PRIOR_DAYS, VENDOR_LAG_DAYS, fake_bundle, request
 
 REAL_BUNDLE = Path("models/serving_bundle.json")
@@ -202,6 +213,13 @@ def test_worklist_rules(changes: dict[str, object], expected: list[str]) -> None
         {"quantity_changes": 10**18},  # answered p_slow = 1 with an alarm
         {"po_items": 10**9},
         {"days_open_today": 1e9},
+        # an invoice or a goods receipt cannot have waited longer than the item has existed
+        {"days_open_today": 10.0, "days_ir_without_gr_today": 50.0},
+        {"days_open_today": 10.0, "days_gr_with_block_today": 50.0},
+        # no silent coercion of text: "yes" -> True, "3" -> 3
+        {"has_requisition": "yes"},
+        {"po_items": "3"},
+        {"vendor": ""},
     ],
 )
 def test_invalid_requests_are_refused(changes: dict[str, object]) -> None:
@@ -234,3 +252,29 @@ def test_saved_bundle_answers_every_landmark() -> None:
         assert history == sorted(history)
         assert result.history.source == "vendor" or result.history.n_items >= 30
     assert bundle.p75_days[BEFORE_GR] < bundle.p90_days[BEFORE_GR]
+
+
+def _bundle_dict() -> dict[str, Any]:
+    return fake_bundle().model_dump()
+
+
+def test_raw_sources_lists_every_raw_feature() -> None:
+    assert tuple(raw_features(PoState.model_validate(request()), fake_bundle())) == RAW_SOURCES
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        lambda b: b["models"].pop("L2"),
+        lambda b: b["models"].__setitem__("L1", b["models"]["L2"]),
+        lambda b: b["p90_days"].pop(AFTER_GR),
+        lambda b: b["known_levels"].pop("spend_area"),
+        lambda b: b["models"]["L0"]["columns"][0].__setitem__("source", "vendor_typo"),
+    ],
+    ids=["no L2", "L2 model under L1", "no P90", "no spend levels", "unknown source"],
+)
+def test_incomplete_bundle_fails_at_load(broken: Callable[[dict[str, Any]], object]) -> None:
+    bundle = _bundle_dict()
+    broken(bundle)
+    with pytest.raises(ValidationError):
+        Bundle.model_validate(bundle)

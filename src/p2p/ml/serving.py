@@ -47,6 +47,26 @@ MAX_CHANGES = 1_000
 MAX_DAYS = 3650.0  # ten years
 LEVEL_KINDS = ("dummy", "after_gr")  # 0/1 columns: a 0 is "does not have this level"
 LEVEL_SOURCES = ("spend_area", "document_type", "company")  # categorical request fields
+# every key raw_features returns: a model column must read one of these
+RAW_SOURCES = (
+    "vendor_slow_rate",
+    "log_value",
+    "po_items",
+    "has_requisition",
+    "from_srm",
+    "order_confirmed",
+    "approval_changed",
+    "has_ses",
+    "quantity_changes",
+    "price_changes",
+    "gr_lag_vs_vendor",
+    "ir_before_gr",
+    "spend_area",
+    "document_type",
+    "company",
+    "ir_weekday",
+    "item_category",
+)
 
 
 class Column(BaseModel):
@@ -127,6 +147,34 @@ class Bundle(BaseModel):
     known_levels: dict[str, list[str]]
     models: dict[str, LandmarkModel]
 
+    @model_validator(mode="after")
+    def _complete(self) -> Self:
+        """A bundle that cannot answer every request fails here, at server start, not as a 500
+        on the first request that needs the missing part."""
+        problems: list[str] = []
+        if set(self.models) != {"L0", "L1", "L2"}:
+            problems.append(f"models must be L0, L1 and L2, got {sorted(self.models)}")
+        problems += [
+            f"models[{key}] holds the {model.landmark} model"
+            for key, model in self.models.items()
+            if model.landmark != key
+        ]
+        for name, days in (("p75_days", self.p75_days), ("p90_days", self.p90_days)):
+            if set(days) != {BEFORE_GR, AFTER_GR}:
+                problems.append(f"{name} needs both 3-way categories")
+        missing_levels = set(LEVEL_SOURCES) - set(self.known_levels)
+        if missing_levels:
+            problems.append(f"known_levels lacks {sorted(missing_levels)}")
+        problems += [
+            f"{key}: column {column.name} reads unknown input {column.source}"
+            for key, model in self.models.items()
+            for column in model.columns
+            if column.source not in RAW_SOURCES
+        ]
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
 
 class PoState(BaseModel):
     """A 3-way PO item at its landmark (L0 Create, L1 first GR, L2 first IR), plus optional
@@ -137,25 +185,31 @@ class PoState(BaseModel):
 
     landmark: Landmark
     item_category: ThreeWay
-    vendor: str
+    vendor: str = Field(min_length=1)
     document_type: str | None = Field(default=None, description="None: the most common type")
     company: str | None = Field(default=None, description="None: the most common company")
     spend_area: str = MISSING_SPEND_AREA
     value_eur: float = Field(ge=0, le=MAX_VALUE_EUR)
-    po_items: int = Field(ge=1, le=MAX_PO_ITEMS, description="items of the PO by the landmark")
+    po_items: int = Field(
+        strict=True, ge=1, le=MAX_PO_ITEMS, description="items of the PO by the landmark"
+    )
     days_create_to_landmark: float = Field(ge=0, le=MAX_DAYS, description="0 at L0")
-    has_requisition: bool = False
-    from_srm: bool = False
-    order_confirmed: bool = False
-    approval_changed: bool = False
-    has_ses: bool = False
-    quantity_changes: int = Field(default=0, ge=0, le=MAX_CHANGES)
-    price_changes: int = Field(default=0, ge=0, le=MAX_CHANGES)
+    has_requisition: bool = Field(default=False, strict=True)
+    from_srm: bool = Field(default=False, strict=True)
+    order_confirmed: bool = Field(default=False, strict=True)
+    approval_changed: bool = Field(default=False, strict=True)
+    has_ses: bool = Field(default=False, strict=True)
+    quantity_changes: int = Field(default=0, strict=True, ge=0, le=MAX_CHANGES)
+    price_changes: int = Field(default=0, strict=True, ge=0, le=MAX_CHANGES)
     days_create_to_gr: float | None = Field(
         default=None, ge=0, le=MAX_DAYS, description="None: no goods receipt by the landmark"
     )
     ir_weekday: int | None = Field(
-        default=None, ge=0, le=6, description="L2: weekday of the IR, Amsterdam, 0 = Monday"
+        default=None,
+        strict=True,
+        ge=0,
+        le=6,
+        description="L2: weekday of the IR, Amsterdam, 0 = Monday",
     )
     days_open_today: float | None = Field(default=None, ge=0, le=MAX_DAYS, description="rule d")
     days_ir_without_gr_today: float | None = Field(
@@ -200,12 +254,15 @@ class PoState(BaseModel):
         if today is not None and today < self.days_create_to_landmark:
             msg = "days_open_today is before the landmark: today cannot be earlier"
             raise ValueError(msg)
+        if today is not None and any(v is not None and v > today for v in before_gr_rules):
+            msg = "an invoice or a goods receipt cannot be older than the item (days_open_today)"
+            raise ValueError(msg)
         return self
 
 
 class Reason(BaseModel):
     feature: str
-    value: float
+    value: float = Field(description="the model input; for a yes/no input 1 = yes, 0 = no")
     effect: Literal["sooner", "later"]
 
 

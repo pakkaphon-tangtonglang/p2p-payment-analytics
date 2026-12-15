@@ -9,6 +9,7 @@ file. Run locally from the project root:
     uvicorn api.main:app --reload
 """
 
+import hashlib
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -73,6 +74,7 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
 class Health(BaseModel):
     status: str
     trained_until: str
+    bundle_sha256: str  # of the loaded bundle's JSON: tells which bundle is live
     landmarks: dict[str, str]
     known_vendors: int
 
@@ -82,6 +84,7 @@ def health(bundle: BundleDep) -> Health:
     return Health(
         status="ok",
         trained_until=bundle.trained_until,
+        bundle_sha256=hashlib.sha256(bundle.model_dump_json().encode()).hexdigest(),
         landmarks={name: model.family for name, model in bundle.models.items()},
         known_vendors=len(bundle.vendors),
     )

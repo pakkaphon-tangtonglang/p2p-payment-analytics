@@ -1,5 +1,6 @@
 """API contract (PLAN Verification): 200 with P(late) in [0, 1] and median >= 0; bad input 422."""
 
+import json
 from collections.abc import Iterator
 
 import pytest
@@ -51,7 +52,9 @@ def test_bad_requests_get_422(client: TestClient, body: dict[str, object]) -> No
 
 @pytest.mark.parametrize("token", ["NaN", "Infinity", "-Infinity"])
 def test_non_finite_numbers_get_422_not_500(client: TestClient, token: str) -> None:
-    body = '{"landmark": "L0", "value_eur": ' + token + "}"
+    # a complete request, so only the non-finite number can be the reason for the 422
+    body = json.dumps(request()).replace('"value_eur": 100.0', '"value_eur": ' + token)
+    assert token in body
     response = client.post("/predict", content=body, headers={"content-type": "application/json"})
     assert response.status_code == 422
 
@@ -60,3 +63,13 @@ def test_422_does_not_echo_the_input(client: TestClient) -> None:
     response = client.post("/predict", json=request(vendor="v" * 5000))
     assert response.status_code == 422
     assert "v" * 5000 not in response.text
+
+
+def test_whole_numbers_are_accepted_for_decimal_fields(client: TestClient) -> None:
+    # strict mode is on for yes/no and count fields only: 100 must still work for value_eur
+    assert client.post("/predict", json=request(value_eur=100)).status_code == 200
+
+
+def test_health_names_the_bundle(client: TestClient) -> None:
+    body = client.get("/health").json()
+    assert len(body["bundle_sha256"]) == 64

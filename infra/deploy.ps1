@@ -53,4 +53,17 @@ tar.exe -a -c -f $zip -C $stage requirements.txt api p2p models
 if ($LASTEXITCODE -ne 0) { throw "tar failed (exit $LASTEXITCODE)" }
 
 Invoke-Az webapp deploy --resource-group $ResourceGroup --name $AppName --src-path $zip --type zip
+
+# a finished upload is not a working app: wait for /health (cold start, pip install) or fail
+$healthy = $false
+foreach ($try in 1..12) {
+  try {
+    $response = Invoke-WebRequest -Uri "$url/health" -UseBasicParsing -TimeoutSec 60
+    if ($response.StatusCode -eq 200) { $healthy = $true; break }
+  } catch {
+    Write-Host "health check $try/12: $($_.Exception.Message)"
+  }
+  Start-Sleep -Seconds 20
+}
+if (-not $healthy) { throw "deployed, but $url/health did not answer 200: check az webapp log tail" }
 "API: $url/docs"
