@@ -20,10 +20,24 @@ is under control, and which open invoices are worth chasing. The log has no due 
 "slow" here means slower than usual for the item's category: still unpaid on the category's
 75th-percentile day. By that definition about one item in four is slow.
 
+## How I got there
+
+Each answer led to the next question. The steps below follow that order, and each section
+opens with its step.
+
+![Seven questions, each leading to the next](docs/img/reasoning/step0.png)
+
 ## What the data shows
 
 Most items are "3-way match, invoice before goods receipt", and the numbers below are for that
 category unless they say otherwise ([reports/da.md](reports/da.md)).
+
+![Step 1: control or time](docs/img/reasoning/step1.png)
+
+Control is not the problem. Matching compliance in this category is 99.5% of complete items
+(97.1% with the stricter order-matched check used in earlier work). The problem is time.
+
+![Step 2: how long until an item is paid](docs/img/reasoning/step2.png)
 
 An item takes about 12 weeks from order to first payment: a median of 85 days and a P90 of 155
 days. A plain median over finished items (77 days) is too short, because it leaves out the
@@ -31,8 +45,7 @@ items still open at the end of the log. Here open items are censored and deleted
 never paid (Aalen-Johansen). Counting deleted items as merely unfinished would give 84 and 136
 days.
 
-Control is not the problem. Matching compliance in this category is 99.5% of complete items
-(97.1% with the stricter order-matched check used in earlier work). The problem is time.
+![Step 3: which items are slow, and whose](docs/img/reasoning/step3.png)
 
 Half of the slow items come from five vendors. Among items created from late July to early
 October 2018, five vendors hold 51% of the slow items, and four of them supply Packaging. Two
@@ -46,12 +59,16 @@ but the log has no due dates to confirm it
 
 ![Vendors page: Pareto of slow items](docs/img/dashboard_vendors.png)
 
+![Step 4: when the money is paid](docs/img/reasoning/step4.png)
+
 The company pays in weekly runs. In 11 of 13 months over 95% of payments were cleared on a
 Thursday or a Friday: Thursday until August, then Friday for 44 to 83% of payments in
 September, October, December and January. So the useful question for AP is not "which day will
 this be paid" but "will it make this week's run".
 
 ## Predicting when an item will be paid
+
+![Step 5: can a model predict the payment time](docs/img/reasoning/step5.png)
 
 Survival models predict P(paid within 30, 60 and 90 days) at three moments in an item's life:
 when the order is created (L0), at the first goods receipt (L1) and at the first invoice (L2).
@@ -84,6 +101,8 @@ AP knows in advance, should be an input ([reports/payment_runs.md](reports/payme
 
 ## Alarms do not pay yet
 
+![Step 6: are alarms worth it](docs/img/reasoning/step6.png)
+
 The existing worklist rules flag about 4 items for every 1 that ends up slow, so they cost more
 staff time than they save. Model alarms after goods receipt look like a saving (about 15,000
 minutes on the check period), but 79% of them go to vendors that are usually slow (on at least
@@ -94,6 +113,8 @@ is check those vendors' contract terms ([reports/alarms.md](reports/alarms.md),
 the reports include sensitivity tables.
 
 ## How sure the dates are
+
+![Step 7: how sure a predicted date is](docs/img/reasoning/step7.png)
 
 Neither the models nor the vendor's history can promise a date, so the answers come with 80%
 intervals. The interval levels are split-conformal (Candès, Lei & Ren 2023), calibrated on

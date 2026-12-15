@@ -1,0 +1,93 @@
+% How the analysis got from the question to the results, one picture per step.
+% Build all pictures: powershell docs/diagram/build.ps1 (needs pdflatex and pdftoppm, e.g. MiKTeX).
+% \which = 0 draws the overview; 1 to 7 draw one step each.
+\documentclass[border=10pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\definecolor{qfill}{HTML}{E8F0FB}
+\definecolor{qline}{HTML}{2F5D9E}
+\definecolor{efill}{HTML}{F4F4F4}
+\definecolor{eline}{HTML}{7A7A7A}
+\definecolor{dfill}{HTML}{E7F4EA}
+\definecolor{dline}{HTML}{2E7D43}
+\definecolor{ink}{HTML}{222222}
+
+\tikzset{
+  box/.style={rectangle, rounded corners=4pt, line width=1pt, align=flush left,
+    inner sep=9pt, text=ink, font=\Large, minimum height=3.9cm, text width=5.2cm},
+  q/.style={box, fill=qfill, draw=qline, font=\Large\bfseries},
+  e/.style={box, fill=efill, draw=eline},
+  d/.style={box, fill=dfill, draw=dline},
+  flow/.style={-{Stealth[length=9pt]}, line width=1.4pt, color=eline},
+  head/.style={font=\large\bfseries, text=eline},
+  small/.style={rectangle, rounded corners=4pt, line width=1pt, fill=qfill, draw=qline,
+    align=center, text=ink, font=\Large\bfseries, minimum height=2.2cm, text width=3.6cm},
+}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+% One step: question, what the data said, what was decided.
+\newcommand{\step}[3]{%
+  \begin{tikzpicture}[node distance=1cm]
+    \node[q] (q) {#1};
+    \node[e, right=of q] (e) {#2};
+    \node[d, right=of e] (d) {#3};
+    \draw[flow] (q) -- (e);
+    \draw[flow] (e) -- (d);
+    \node[head, above=0.25cm of e] (he) {What the data said};
+    \node[head] at (he -| q) {Question};
+    \node[head] at (he -| d) {So I decided};
+  \end{tikzpicture}}
+
+\begin{document}
+\ifcase\which
+  \begin{tikzpicture}[node distance=0.9cm]
+    \node[small] (s1) {1\\ Control or time?};
+    \node[small, right=of s1] (s2) {2\\ How long?};
+    \node[small, right=of s2] (s3) {3\\ Who is slow?};
+    \node[small, right=of s3] (s4) {4\\ When is money paid?};
+    \node[small, below=1.4cm of s1] (s5) {5\\ Can a model predict it?};
+    \node[small, right=of s5] (s6) {6\\ Are alarms worth it?};
+    \node[small, right=of s6] (s7) {7\\ How sure is a date?};
+    \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s5/s6,s6/s7} \draw[flow] (\a) -- (\b);
+    \draw[flow] (s4.south) -- ++(0,-0.7) -| (s5.north);
+    \node[head, above=0.25cm of s1.north west, anchor=south west]
+      {Each answer led to the next question};
+  \end{tikzpicture}
+\or
+  \step{1. Is the process out of control?}
+       {99.5\% of complete items match order, receipt and invoice correctly.}
+       {Control is fine. The problem is time.}
+\or
+  \step{2. How long until an item is paid?}
+       {Many items are still open or deleted when the log ends. A finished-only median
+        (77 days) is too short.}
+       {Survival analysis (Aalen-Johansen): median 85 days, P90 155~days.}
+\or
+  \step{3. Which items are slow, and whose?}
+       {Five vendors hold 51\% of slow items. Packaging waits 76 days to be paid, Sales 28.}
+       {Likely long contract terms, not a broken process.}
+\or
+  \step{4. When is the money actually paid?}
+       {In weekly runs, on a Thursday or a Friday.}
+       {Predict ``will it make this week's run?'' AUC 0.93 against 0.81.}
+\or
+  \step{5. Can a model predict the payment time?}
+       {Models beat Kaplan-Meier, but the vendor's own history beats the models
+        (C~0.90 against 0.81).}
+       {The API answers with the vendor's history first.}
+\or
+  \step{6. Are alarms on late items worth it?}
+       {79\% of model alarms land on vendors that are usually slow.}
+       {Not yet. Check those vendors' contract terms first.}
+\or
+  \step{7. How sure is a predicted date?}
+       {No model can promise a date. 80\% intervals hold 0.80 of outcomes.}
+       {Give a range, not a date.}
+\fi
+\end{document}
