@@ -12,6 +12,17 @@ For a non-technical reader there is a one-page memo ([docs/memo.md](docs/memo.md
 also a Power BI dashboard and a live API
 (https://pakkaphon-p2p-payment-analytics.azurewebsites.net/docs).
 
+## At a glance
+
+| | |
+|---|---|
+| **Data** | BPI Challenge 2019 event log: 251,734 purchase-order items, 1.6M events, XES to Parquet to DuckDB SQL marts |
+| **Findings** | Matching compliance 99.5%, but payment takes a median of 85 days (P90 155). Five vendors hold 51% of slow items. Payments go out in weekly runs |
+| **Models** | Survival models (Kaplan-Meier, Cox, AFT, xgbse) at order, goods receipt and invoice, chosen on rolling folds before the test. A vendor-history baseline beat them (concordance 0.90 vs 0.81 at order creation), so the API answers with it first |
+| **Weekly run** | Classifier for "paid in the next 7 days": AUC 0.93 vs 0.81 for a lookup baseline |
+| **Uncertainty** | Split-conformal 80% intervals: coverage 0.80 at order creation (6,418 test items) |
+| **Delivery** | 3-page Power BI dashboard, FastAPI in Docker on Azure App Service, CI with Ruff, pyright strict, import-linter and pytest (golden fixtures, leakage tests) |
+
 ## The question
 
 In purchase-to-pay, a company orders goods, receives them, gets an invoice and pays it. The log
